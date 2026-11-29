@@ -1433,3 +1433,11 @@ button.gx-pindola, .gx-pindola { color: color-mix(in srgb, var(--text) 82%, var(
 /* «Classificar» (el que encara no té carpeta): en negatiu, perquè no es confongui amb les carpetes */
 .mem-carpeta.general { background: var(--text); color: var(--surface); border-color: var(--text); border-left-color: var(--text); }
 .mem-carpeta.general small { color: color-mix(in srgb, var(--surface) 75%, transparent); }
+/* Llistes: la peça «Avui», la primera i plena de color */
+.mem-carpeta.avui-ll { background: #E8590C; color: #fff; border-color: #E8590C; border-left-color: #E8590C; }
+.mem-carpeta.avui-ll small { color: rgba(255, 255, 255, .85); }
+.ll-ahir { display: block; font-size: 12px; font-weight: 700; color: #E8590C; margin-top: 1px; }
+.ll-fetes-cap { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 6px; }
+.ll-fetes { opacity: .65; }
+.ll-fetes li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.ll-fetes .rec-check.fet { display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; background: #2F9E44; border-color: #2F9E44; }

@@ -1506,9 +1506,32 @@ const nouId = (p) => p + Date.now().toString(36) + Math.random().toString(36).sl
 function filesItems(items, col, lid) {
   return `<ul class="rec-llista">${items.map((it) => filaItem(col, lid, it, `
       <button class="rec-check" data-chk="${col}|${esc(lid)}|${esc(it.id)}" aria-label="Fet"></button>
-      <button class="rec-text" data-itedita="${col}|${esc(lid)}|${esc(it.id)}"><span>${esc(it.text)}</span></button>`)).join('')}</ul>`;
+      <button class="rec-text" data-itedita="${col}|${esc(lid)}|${esc(it.id)}"><span>${esc(it.text)}</span>${lid === AVUI_LL ? marcaDia(it) : ''}</button>`)).join('')}</ul>`;
 }
 const formItem = (col, lid, ph) => `<form class="rec-nou" data-formitem="${col}|${esc(lid)}" autocomplete="off"><input name="text" placeholder="${esc(ph)}" maxlength="200" enterkeyhint="done"><button class="btn primary">Afegeix</button></form>`;
+/* ---------- La llista «Avui»: les coses a fer el dia d'avui (fixa, la primera de Llistes) ---------- */
+// Té un id fix perquè sigui la mateixa a tots els aparells. Es crea només quan es fa servir.
+const AVUI_LL = 'l-avui';
+const esAvuiLl = (l) => l && l.id === AVUI_LL;
+function llistaAvui(crea = false) {
+  let l = state.llistes.find(esAvuiLl);
+  if (!l && crea) { l = { id: AVUI_LL, nom: 'Avui', carpeta: 'avui', creat: new Date().toISOString(), items: [] }; state.llistes.push(l); save(); }
+  return l || null;
+}
+// Cada dia: el que es va fer abans d'avui desapareix; el que no es va fer continua (amb la data del dia que s'hi va posar)
+function netejaAvui() {
+  const l = llistaAvui();
+  if (!l) return;
+  const a = avui();
+  let canvi = false;
+  const abans = l.items.length;
+  l.items = l.items.filter((i) => !(i.fet && (i.fetEl || '') < a));
+  if (l.items.length !== abans) canvi = true;
+  l.items.forEach((i) => { if (!i.dia) { i.dia = a; canvi = true; } });
+  if (canvi) save();
+}
+const marcaDia = (it) => (it.dia && it.dia < avui()
+  ? `<small class="ll-ahir">${it.dia === ymd(addDays(new Date(), -1)) ? "D'ahir" : 'Des del ' + esc(dataCurta(it.dia))}</small>` : '');
 // Ordre de les llistes dins d'una carpeta: el que s'ha triat amb el dit; si no, les més noves a dalt
 const perOrdreLl = (a, b) => (a.ordre ?? 1e12) - (b.ordre ?? 1e12) || String(b.creat || '').localeCompare(String(a.creat || ''));
 function vistaLlista() {
@@ -1528,6 +1551,18 @@ function vistaLlista() {
       }).join('')}</div>${llistes.length > 1 ? '<p class="help cf-ajuda">Mantén premuda una llista per moure-la amunt o avall. Llisca-la cap a l’esquerra per passar-la a una altra carpeta o esborrar-la.</p>' : '<p class="help cf-ajuda">Llisca una llista cap a l’esquerra per passar-la a una altra carpeta o esborrar-la.</p>'}` : '<p class="help buit">Aquesta carpeta encara és buida.</p>'}
       ${peuCarpeta('llista')}`;
   }
+  if (esAvuiLl(l)) {
+    netejaAvui();
+    const pa = l.items.filter((i) => !i.fet), fa2 = l.items.filter((i) => i.fet);
+    return `<div class="sat-cap"><button class="sat-torna" data-llistes aria-label="Torna">‹ Carpetes</button><h1>Avui</h1></div>
+      <p class="help"><b>${esc(cap(dataLlarga(avui())))}</b>. El que no facis avui passa sol a demà; el que ja has fet desapareix demà.</p>
+      ${formItem('llista', l.id, 'Què has de fer avui?')}
+      ${pa.length ? filesItems(pa, 'llista', l.id) : `<p class="help buit">${fa2.length ? 'Tot fet! 🎉' : 'Encara no hi has posat res.'}</p>`}
+      ${fa2.length ? `<h3 class="ll-fetes-cap">Fet avui (${fa2.length})</h3><ul class="rec-llista ll-fetes">${fa2.map((i) => `<li><button class="rec-check fet" data-avuirefa="${esc(i.id)}" aria-label="Torna-ho a pendent">✓</button><span><s>${esc(i.text)}</s></span></li>`).join('')}</ul>` : ''}
+      <div class="ll-peu">
+        ${l.items.length ? `<button class="btn" data-llistacomparteix="${esc(l.id)}">Comparteix</button><button class="btn" data-llistaimprimeix="${esc(l.id)}">Imprimeix</button>` : ''}
+      </div>`;
+  }
   const pend = l.items.filter((i) => !i.fet), fets = l.items.length - pend.length;
   const tornaA = carpetaOberta('llista') === null ? 'Carpetes' : nomCarpeta('llista', carpetaOberta('llista'));
   return `<div class="sat-cap"><button class="sat-torna" data-llistes aria-label="Torna">‹ ${esc(tornaA)}</button><h1>${esc(l.nom)}</h1></div>
@@ -1546,7 +1581,7 @@ function vistaLlista() {
 // Carpetes de colors per a Llista i Documents (igual que les de Biblioteca).
 // Les inicials tenen un id fix perquè siguin les mateixes a tots els aparells.
 const CARPETES_INICIALS = {
-  llista: [['Avui', '#E8590C'], ['Escapada', '#2F9E44'], ['Vacances', '#1C7ED6'], ['Urgent', '#E03131']],
+  llista: [['Gestions', '#E8590C'], ['Escapada', '#2F9E44'], ['Vacances', '#1C7ED6'], ['Urgent', '#E03131']],
   docs: [['Personals', '#7048E8'], ['Salut', '#2F9E44'], ['Assegurances', '#1C7ED6'], ['Laborals', '#E8590C']],
   compres: [['Ametller Origen', '#2F9E44'], ['Esclat', '#E03131'], ['Lidl', '#F59F00'], ['Aldi', '#3B5BDB'], ['Mercadona', '#12B886'], ['Carrefour', '#1C7ED6'], ['Gros Mercat', '#E8590C'], ['Action', '#7048E8']],
 };
@@ -1560,17 +1595,20 @@ function carpetesDe(k) {
   }
   return state.ajustos[camp];
 }
-const carpetaItem = (k, x) => (carpetesDe(k).some((c) => c.id === x.carpeta) ? x.carpeta : '');
+const carpetaItem = (k, x) => (k === 'llista' && esAvuiLl(x) ? 'avui' : carpetesDe(k).some((c) => c.id === x.carpeta) ? x.carpeta : '');
 // null = a l'inici (es veuen les carpetes); '' = General (els que no tenen carpeta); si no, l'id de la carpeta
 const carpetaOberta = (k) => { const v = ui[UI_CARP[k]]; return v === 'g' ? '' : carpetesDe(k).some((c) => c.id === v) ? v : null; };
 // La carpeta «General» (el que no té carpeta) també es pot reanomenar, a cada micro-app per separat
 const nomGeneral = (k) => ((state.ajustos.nomsGeneral || {})[k] || '').trim() || 'Classificar';
-const nomCarpeta = (k, id) => carpetesDe(k).find((c) => c.id === id)?.nom || nomGeneral(k);
+const nomCarpeta = (k, id) => (k === 'llista' && id === 'avui' ? 'Per fer avui' : carpetesDe(k).find((c) => c.id === id)?.nom || nomGeneral(k));
 function graellaCarpetes(k, unitat) {
-  const vis = colCarp(k).filter((x) => x.carpeta !== 'perclass');
+  const vis = colCarp(k).filter((x) => x.carpeta !== 'perclass' && !esAvuiLl(x));
+  if (k === 'llista') netejaAvui();
+  const la = k === 'llista' ? llistaAvui() : null, na = la ? la.items.filter((i) => !i.fet).length : 0;
+  const pecaAvui = k === 'llista' ? `<button class="mem-carpeta avui-ll" data-obreavui><b>Avui</b><small>${na ? (na === 1 ? '1 per fer' : na + ' per fer') : la && la.items.length ? 'Tot fet ✓' : 'Coses a fer avui'}</small></button>` : '';
   const compta = (id) => vis.filter((x) => carpetaItem(k, x) === id && !(k === 'compres' && x.fet)).length;
   const totes = [...(vis.some((x) => carpetaItem(k, x) === '') ? [{ id: 'g', nom: nomGeneral(k), color: '#868E96' }] : []), ...ordenaCarps(k, carpetesDe(k))];
-  return `${botoOrdre(k)}<div class="mem-carpetes" id="carp-${k}">${totes.map((c) => {
+  return `${botoOrdre(k)}<div class="mem-carpetes" id="carp-${k}">${pecaAvui}${totes.map((c) => {
     const n = compta(c.id === 'g' ? '' : c.id);
     return murCarpeta(c.id === 'g' ? '' : k, c.id, `<button class="mem-carpeta${c.id === 'g' ? ' general' : ''}" data-cfobre="${k}|${esc(c.id)}" style="--c:${esc(c.color)}"><b>${esc(c.nom)}</b><small>${n === 1 ? '1 ' + unitat[0] : n + ' ' + unitat[1]}</small></button>`);
   }).join('')}
@@ -1686,7 +1724,8 @@ function destinsDe(a, o) {
     return ui.view === 'safata' || ordreAZ(a) ? l.sort((x, y) => x[1].localeCompare(y[1], 'ca', { sensitivity: 'base' })) : l;
   }
   if (a === 'compres') return [...carpetesDe('compres').map((c) => [c.id, c.nom, '']), ['g', nomGeneral('compres'), 'Sense botiga']];
-  if (a === 'llista') return state.llistes.filter((l) => !(o.k === 'item' && l.id === o.lid)).slice().sort(perOrdreLl).map((l) => [l.id, l.nom, nomCarpeta('llista', carpetaItem('llista', l))]);
+  if (a === 'llista') llistaAvui(true);
+  if (a === 'llista') return state.llistes.filter((l) => !(o.k === 'item' && l.id === o.lid)).slice().sort((x, y) => esAvuiLl(y) - esAvuiLl(x) || perOrdreLl(x, y)).map((l) => [l.id, l.nom, nomCarpeta('llista', carpetaItem('llista', l))]);
   return [];
 }
 const TIPUS_PER_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', webp: 'image/webp', gif: 'image/gif' };
@@ -1709,7 +1748,7 @@ async function posaA(a, desti, c, o) {
     state.recordatoris.push(r); creats.push(['recordatoris', r.id]);
   } else if (a === 'llista') {
     const l = state.llistes.find((x) => x.id === desti);
-    (c.items || [c.titol]).filter(Boolean).forEach((t) => { const it = { id: nouId('i'), text: String(t).slice(0, 200), fet: false }; l.items.push(it); creats.push(['item', l.id, it.id]); });
+    (c.items || [c.titol]).filter(Boolean).forEach((t) => { const it = { id: nouId('i'), text: String(t).slice(0, 200), fet: false, ...(esAvuiLl(l) ? { dia: avui() } : {}) }; l.items.push(it); creats.push(['item', l.id, it.id]); });
   } else if (a === 'compres') {
     (c.items || [c.titol]).filter(Boolean).forEach((t) => {
       const igual = state.compres.find((y) => normal(y.text) === normal(t) && carpetaItem('compres', y) === carpeta);
@@ -1788,7 +1827,7 @@ async function mouA(o) {
     if (o.k === 'item') {
       const a = state.llistes.find((l) => l.id === val), de = state.llistes.find((l) => l.id === o.lid);
       if (!a || !de) return;
-      const lloc = de.items.indexOf(o.x); de.items.splice(lloc, 1); a.items.push(o.x); save(); render();
+      const lloc = de.items.indexOf(o.x); de.items.splice(lloc, 1); if (esAvuiLl(a)) { o.x.dia = avui(); o.x.fet = false; } a.items.push(o.x); save(); render();
       toastDesfes(`Ara és a «${a.nom}»`, () => { a.items = a.items.filter((i) => i.id !== o.x.id); if (!de.items.some((i) => i.id === o.x.id)) de.items.splice(Math.max(0, lloc), 0, o.x); save(); render(); });
       return;
     }
@@ -1840,13 +1879,14 @@ const mouLlista = (l) => mouACarpeta('llista', l, l.nom);
 async function mouItemLlista(lid, iid) {
   const de = state.llistes.find((l) => l.id === lid), it = de?.items.find((x) => x.id === iid);
   if (!it) return;
-  const altres = state.llistes.filter((l) => l.id !== lid).sort((a, b) => a.nom.localeCompare(b.nom, 'ca'));
+  llistaAvui(true);
+  const altres = state.llistes.filter((l) => l.id !== lid).sort((a, b) => esAvuiLl(b) - esAvuiLl(a) || a.nom.localeCompare(b.nom, 'ca'));
   if (!altres.length) { toast('No tens cap altra llista.'); return; }
   const on = await triaOpcio(`Mou «${it.text.length > 40 ? it.text.slice(0, 40) + '…' : it.text}» a…`, altres.map((l) => [l.id, l.nom, nomCarpeta('llista', carpetaItem('llista', l))]));
   const a = on && state.llistes.find((l) => l.id === on);
   if (!a) return;
   const lloc = de.items.indexOf(it);
-  de.items.splice(lloc, 1); a.items.push(it); save(); render();
+  de.items.splice(lloc, 1); if (esAvuiLl(a)) { it.dia = avui(); it.fet = false; } a.items.push(it); save(); render();
   toastDesfes(`Ara és a «${a.nom}»`, () => {
     const aa = state.llistes.find((l) => l.id === on), dd = state.llistes.find((l) => l.id === lid);
     if (aa) aa.items = aa.items.filter((x) => x.id !== iid);
@@ -4946,6 +4986,9 @@ function itemsDe(col, lid) { return col === 'compres' ? state.compres : state.ll
 $('#main').addEventListener('click', (e) => {
   const t = e.target;
   if (t.closest('[data-llistes]')) { ui.llista = ''; render(); window.scrollTo(0, 0); return; }
+  if (t.closest('[data-obreavui]')) { llistaAvui(true); ui.llista = AVUI_LL; render(); window.scrollTo(0, 0); return; }
+  const rf = t.closest('[data-avuirefa]');
+  if (rf) { const it = llistaAvui()?.items.find((x) => x.id === rf.dataset.avuirefa); if (it) { it.fet = false; delete it.fetEl; save(); render(); } return; }
   const ob = t.closest('[data-obrellista]');
   if (ob) { ui.llista = ob.dataset.obrellista; render(); window.scrollTo(0, 0); return; }
   const chk = t.closest('[data-chk]');
@@ -4956,6 +4999,7 @@ $('#main').addEventListener('click', (e) => {
     chk.closest('li').classList.add('fet');
     setTimeout(() => {
       it.fet = true;
+      if (lid === AVUI_LL) it.fetEl = avui();
       if (col === 'compres') it.vegades = (it.vegades || 0) + 1;   // quantes vegades s'ha comprat
       save(); render();
       toastDesfes(`Fet: ${it.text}`, () => {
