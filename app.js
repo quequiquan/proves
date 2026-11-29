@@ -1353,6 +1353,7 @@ function vistaInici() {
             <span class="gx-bola"><span class="gx-ini" aria-hidden="true">${esc(lletraSatel(s, i))}</span>${comptes[s.id] ? `<i>${comptes[s.id]}</i>` : ''}</span><span class="gx-nom">${esc(s.nom)}</span>${s.aviat ? '<small>aviat</small>' : ''}</button>`).join('')}
       </div>
       ${modeAgenda() ? '' : (() => { const n = nSafata(); return `<button class="gx-safata${n ? '' : ' buida'}" data-safata aria-label="Safata d'entrada: ${n ? n + (n === 1 ? ' cosa per classificar' : ' coses per classificar') : 'buida'}"><span>Safata d'entrada</span>${n ? `<b>${n}</b>` : '<small>Buida ✓</small>'}</button>`; })()}
+      ${casellaAvui()}
       ${avisCopia()}
       ${typeof pindolaDelDia === 'function' ? `<button class="gx-pindola" data-pindoles>${esc(pindola())}</button>` : ''}
       ${avisosEnviaments()}
@@ -1387,6 +1388,31 @@ const marcaCopia = (...claus) => {
   save();
 };
 const diesDes = (iso) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : Infinity);
+// Portada: apuntar d'un cop una cosa a fer avui (va a Llistes → Avui)
+function casellaAvui() {
+  if (modeAgenda()) return '';
+  netejaAvui();
+  const l = llistaAvui(), n = l ? l.items.filter((i) => !i.fet).length : 0;
+  return `<div class="gx-avui"><form id="formAvuiInici" autocomplete="off"><input id="avuiIniciText" placeholder="Què has de fer avui?" maxlength="200" enterkeyhint="done" aria-label="Què has de fer avui?"><button class="btn primary" aria-label="Afegeix a Avui">+</button></form>
+    <button type="button" class="enllac gx-avui-obre" data-avuiinici>${n ? `Avui: <b>${n} per fer</b> ›` : l && l.items.length ? 'Avui: tot fet ✓ ›' : 'Llista d\'avui ›'}</button></div>`;
+}
+$('#main').addEventListener('submit', (e) => {
+  if (e.target.id !== 'formAvuiInici') return;
+  e.preventDefault();
+  const inp = $('#avuiIniciText'), text = inp.value.trim().slice(0, 200);
+  if (!text) { inp.focus(); return; }
+  const l = llistaAvui(true);
+  const igual = l.items.find((x) => normal(x.text) === normal(text));
+  if (igual && !igual.fet) { toast(`«${igual.text}» ja hi és`); inp.value = ''; inp.focus(); return; }
+  if (igual) { igual.fet = false; delete igual.fetEl; igual.dia = avui(); } else l.items.push({ id: nouId('i'), text, fet: false, dia: avui() });
+  save(); render();
+  toast(`Afegit a Avui: ${text}`);
+  $('#avuiIniciText')?.focus();
+});
+$('#main').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-avuiinici]')) return;
+  llistaAvui(true); ui.view = 'llista'; ui.llista = AVUI_LL; ui.llCarpeta = null; render(); window.scrollTo(0, 0);
+});
 function avisCopia() {
   if (modeAgenda()) return '';
   const ambFitxers = fitxersDeCopia(state).length > 0;
@@ -2590,19 +2616,22 @@ $('#main').addEventListener('click', async (e) => {
     if (!nou || !nou.trim()) return;
     n.text = nou.trim().slice(0, 2000); save(); render();
   }
-  const on = await triaOpcio('Envia a…', [['rec', 'Recordatoris', ''], ['llista', 'Una llista', ''], ['compres', 'Compres', 'A la botiga que triïs'], ['memoria', 'Biblioteca', 'A la carpeta que triïs'], ['agenda', "L'Agenda", 'Com a pla nou']]);
+  const on = await triaOpcio('Envia a…', [['avui', 'Avui', 'A la llista de coses a fer avui'], ['rec', 'Recordatoris', ''], ['llista', 'Una llista', 'Gestions, Urgent, Pendents…'], ['compres', 'Compres', 'A la botiga que triïs'], ['memoria', 'Biblioteca', 'A la carpeta que triïs'], ['agenda', "L'Agenda", 'Com a pla nou']]);
   if (!on) return;
   const text = n.text.trim(), ara = new Date().toISOString();
-  if (on === 'rec') {
+  if (on === 'avui') {
+    llistaAvui(true).items.push({ id: nouId('i'), text: text.slice(0, 200), fet: false, dia: avui() });
+    treuNota(n, 'Enviada a Avui');
+  } else if (on === 'rec') {
     state.recordatoris.push({ id: nouId('r'), text: text.slice(0, 300), creat: ara });
     treuNota(n, 'Enviada a Recordatoris');
   } else if (on === 'llista') {
-    const ll = state.llistes.slice().sort(perOrdreLl);
-    if (!ll.length) { toast('Encara no tens cap llista. Crea\'n una a Llistes.'); return; }
+    llistaAvui(true);
+    const ll = state.llistes.slice().sort((x, y) => esAvuiLl(y) - esAvuiLl(x) || perOrdreLl(x, y));
     const lid = await triaOpcio('A quina llista?', ll.map((l) => [l.id, l.nom, nomCarpeta('llista', carpetaItem('llista', l))]));
     const l = state.llistes.find((x) => x.id === lid);
     if (!l) return;
-    l.items.push({ id: nouId('i'), text: text.slice(0, 200), fet: false });
+    l.items.push({ id: nouId('i'), text: text.slice(0, 200), fet: false, ...(esAvuiLl(l) ? { dia: avui() } : {}) });
     treuNota(n, `Enviada a ${l.nom}`);
   } else if (on === 'compres') {
     const b = await triaOpcio('A quina botiga?', [...carpetesDe('compres').map((c) => [c.id, c.nom, '']), ['g', nomGeneral('compres'), 'Sense botiga']]);
