@@ -1392,9 +1392,7 @@ const diesDes = (iso) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()
 function casellaAvui() {
   if (modeAgenda()) return '';
   netejaAvui();
-  const l = llistaAvui(), n = l ? l.items.filter((i) => !i.fet).length : 0;
-  return `<div class="gx-avui"><form id="formAvuiInici" autocomplete="off"><input id="avuiIniciText" placeholder="Què has de fer avui?" maxlength="200" enterkeyhint="done" aria-label="Què has de fer avui?"><button class="btn primary" aria-label="Afegeix a Avui">+</button></form>
-    <button type="button" class="enllac gx-avui-obre" data-avuiinici>${n ? `Avui: <b>${n} per fer</b> ›` : l && l.items.length ? 'Avui: tot fet ✓ ›' : 'Llista d\'avui ›'}</button></div>`;
+  return `<div class="gx-avui"><form id="formAvuiInici" autocomplete="off"><input id="avuiIniciText" placeholder="Què has de fer avui?" maxlength="200" enterkeyhint="done" aria-label="Què has de fer avui?"><button class="btn primary" aria-label="Afegeix a Avui">+</button></form></div>`;
 }
 $('#main').addEventListener('submit', (e) => {
   if (e.target.id !== 'formAvuiInici') return;
