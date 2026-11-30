@@ -5009,6 +5009,37 @@ $('#main').addEventListener('pointerdown', (e) => {
 ['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach((ev) => $('#main').addEventListener(ev, () => clearTimeout(chipPrem), true));
 $('#main').addEventListener('touchmove', () => clearTimeout(chipPrem), { passive: true });
 $('#main').addEventListener('contextmenu', (e) => { if (e.target.closest('[data-torna]')) e.preventDefault(); });
+// Compres: mentre escrius a «Què falta?», surten les coses que ja havies comprat (de qualsevol botiga)
+function suggerimentsCompra(form) {
+  form.parentElement.querySelector('.comp-sugg')?.remove();
+  const q = normal(form.elements.text.value.trim());
+  if (q.length < 2) return;
+  const botiga = form.dataset.formitem.split('|')[1] || '';
+  const jaALaLlista = new Set(state.compres.filter((r) => !r.fet && carpetaItem('compres', r) === botiga).map((r) => normal(r.text)));
+  const vist = new Map();
+  state.compres.forEach((r) => {
+    const k = normal(r.text);
+    if (!k.includes(q) || k === q || jaALaLlista.has(k)) return;
+    const v = vist.get(k);
+    if (!v || (r.vegades || 0) > (v.vegades || 0)) vist.set(k, r);
+  });
+  const llista = [...vist.entries()].sort(([ka, a], [kb, b]) => (kb.startsWith(q) - ka.startsWith(q)) || ((b.vegades || 0) - (a.vegades || 0)) || ka.localeCompare(kb, 'ca')).slice(0, 6);
+  if (!llista.length) return;
+  form.insertAdjacentHTML('afterend', `<div class="comp-sugg">${llista.map(([, r]) => `<button type="button" class="ll-chip" data-compsugg="${esc(r.text)}">${esc(r.text)}</button>`).join('')}</div>`);
+}
+$('#main').addEventListener('input', (e) => {
+  const f = e.target.closest('form[data-formitem^="compres|"]');
+  if (f && e.target.name === 'text') suggerimentsCompra(f);
+});
+$('#main').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-compsugg]');
+  if (!b) return;
+  const f = b.parentElement.previousElementSibling;
+  if (!f?.dataset?.formitem) return;
+  f.elements.text.value = b.dataset.compsugg;
+  b.parentElement.remove();
+  f.requestSubmit();
+});
 function itemsDe(col, lid) { return col === 'compres' ? state.compres : state.llistes.find((l) => l.id === lid)?.items || null; }
 $('#main').addEventListener('click', (e) => {
   const t = e.target;
