@@ -5009,23 +5009,31 @@ $('#main').addEventListener('pointerdown', (e) => {
 ['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach((ev) => $('#main').addEventListener(ev, () => clearTimeout(chipPrem), true));
 $('#main').addEventListener('touchmove', () => clearTimeout(chipPrem), { passive: true });
 $('#main').addEventListener('contextmenu', (e) => { if (e.target.closest('[data-torna]')) e.preventDefault(); });
+const form_sugg_treu = (f) => f.parentElement?.querySelector('.comp-sugg')?.remove();
 // Compres: mentre escrius a «Què falta?», surten les coses que ja havies comprat (de qualsevol botiga)
 function suggerimentsCompra(form) {
   form.parentElement.querySelector('.comp-sugg')?.remove();
   const q = normal(form.elements.text.value.trim());
   if (q.length < 2) return;
   const botiga = form.dataset.formitem.split('|')[1] || '';
-  const jaALaLlista = new Set(state.compres.filter((r) => !r.fet && carpetaItem('compres', r) === botiga).map((r) => normal(r.text)));
+  const pendentsAqui = state.compres.filter((r) => !r.fet && carpetaItem('compres', r) === botiga);
+  const jaALaLlista = new Set(pendentsAqui.map((r) => normal(r.text)));
+  const jaHi = pendentsAqui.filter((r) => normal(r.text).includes(q) || q.includes(normal(r.text)));
   const vist = new Map();
   state.compres.forEach((r) => {
     const k = normal(r.text);
-    if (!k.includes(q) || k === q || jaALaLlista.has(k)) return;
+    if (!k.includes(q) || jaALaLlista.has(k)) return;
     const v = vist.get(k);
     if (!v || (r.vegades || 0) > (v.vegades || 0)) vist.set(k, r);
   });
   const llista = [...vist.entries()].sort(([ka, a], [kb, b]) => (kb.startsWith(q) - ka.startsWith(q)) || ((b.vegades || 0) - (a.vegades || 0)) || ka.localeCompare(kb, 'ca')).slice(0, 6);
-  if (!llista.length) return;
-  form.insertAdjacentHTML('afterend', `<div class="comp-sugg">${llista.map(([, r]) => `<button type="button" class="ll-chip" data-compsugg="${esc(r.text)}">${esc(r.text)}</button>`).join('')}</div>`);
+  if (!llista.length && !jaHi.length) return;
+  const avisos = jaHi.slice(0, 4).map((r) => `<span class="ll-chip ja-hi">✓ ${esc(r.text)} · ja hi és</span>`).join('');
+  const botons = llista.map(([, r]) => {
+    const altra = !r.fet && carpetaItem('compres', r) !== botiga ? nomCarpeta('compres', carpetaItem('compres', r)) : '';
+    return `<button type="button" class="ll-chip" data-compsugg="${esc(r.text)}">${esc(r.text)}${altra ? ` <small>· a ${esc(altra)}</small>` : ''}</button>`;
+  }).join('');
+  form.insertAdjacentHTML('afterend', `<div class="comp-sugg">${avisos}${botons}</div>`);
 }
 $('#main').addEventListener('input', (e) => {
   const f = e.target.closest('form[data-formitem^="compres|"]');
@@ -5180,6 +5188,19 @@ $('#main').addEventListener('submit', async (e) => {
     f.elements.text.value = '';
     jaHiEs(f, igual);
     return;
+  }
+  if (col === 'compres' && !igual) {
+    const nt = normal(text);
+    const sembla = llista.find((x) => !x.fet && carpetaItem('compres', x) === (lid || '') && (() => {
+      const nx = normal(x.text);
+      if (nx === nt || Math.min(nx.length, nt.length) < 3 || Math.abs(nx.length - nt.length) > 2) return false;
+      let p = 0; while (p < nx.length && nx[p] === nt[p]) p++;   // lletres iguals del començament (Ceba / Cebes, Tomàquet / Tomàquets)
+      return p >= Math.min(nx.length, nt.length) - 1;
+    })());
+    if (sembla) {
+      const op = await triaOpcio(`Ja tens «${sembla.text}» a la llista`, [['no', "No l'afegeixis", 'Ja és per comprar'], ['si', `Afegeix «${text}» igualment`, 'Quedaran tots dos']]);
+      if (op !== 'si') { f.elements.text.value = ''; form_sugg_treu(f); jaHiEs(f, sembla); return; }
+    }
   }
   if (col === 'compres' && !(igual && igual.fet)) {
     const r = await repetitAltraBotiga(text, lid || '');
