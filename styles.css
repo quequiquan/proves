@@ -1007,6 +1007,16 @@ button.gx-pindola { display: block; border: 0; background: none; padding: 4px 8p
 .galaxia.entra .gx-orbita { animation: gxApareix 1s ease .2s backwards; }
 .galaxia.entra .gx-pindola { animation: gxApareix .9s ease 2.3s backwards; }
 @media (prefers-reduced-motion: reduce) { .galaxia.entra * { animation: none !important; } }
+/* Agenda (el cercle del mig): batega i en surten ones que s'eixamplen, com un punt d'acupuntura */
+@keyframes gxBatec { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.05); } }
+@keyframes gxOna { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2.1); opacity: 0; } }
+.gx-centre { animation: gxBatec 2.4s ease-in-out infinite; }
+.galaxia.entra .gx-centre { animation: gxCentre .7s cubic-bezier(.2, .9, .3, 1.15) backwards, gxBatec 2.4s ease-in-out .7s infinite; }
+.gx-centre:active { animation: none; }
+.gx-centre::before, .gx-centre::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--accent);
+  pointer-events: none; z-index: -1; animation: gxOna 2.4s ease-out infinite; }
+.gx-centre::after { animation-delay: 1.2s; }
+@media (prefers-reduced-motion: reduce) { .gx-centre, .gx-centre::before, .gx-centre::after { animation: none !important; } .gx-centre::before, .gx-centre::after { display: none; } }
 /* Compres: famílies */
 .fam-titol { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); margin: 18px 0 8px; }
 .fam-titol::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--fc); }
