@@ -1456,8 +1456,8 @@ button.gx-pindola, .gx-pindola { color: color-mix(in srgb, var(--text) 82%, var(
 .mem-carpeta.avui-ll small { color: rgba(255, 255, 255, .85); }
 .ll-ahir { display: block; font-size: 12px; font-weight: 700; color: #E8590C; margin-top: 1px; }
 .ll-fetes-cap { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 6px; }
-.ll-fetes { opacity: .65; }
-.ll-fetes li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.ll-fetes .it-cos { padding-top: 6px; padding-bottom: 6px; }
+.ll-fetes .it-cos > * { opacity: .65; }
 .ll-fetes .rec-check.fet { display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; background: #2F9E44; border-color: #2F9E44; }
 
 /* Compres: suggeriments mentre s'escriu */

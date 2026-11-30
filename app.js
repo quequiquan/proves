@@ -1579,10 +1579,10 @@ function vistaLlista() {
     netejaAvui();
     const pa = l.items.filter((i) => !i.fet), fa2 = l.items.filter((i) => i.fet);
     return `<div class="sat-cap"><button class="sat-torna" data-llistes aria-label="Torna">‹ Carpetes</button><h1>Avui</h1></div>
-      <p class="help"><b>${esc(cap(dataLlarga(avui())))}</b>. El que no facis avui passa sol a demà; el que ja has fet desapareix demà.</p>
+      <p class="help"><b>${esc(cap(dataLlarga(avui())))}</b>. El que no facis avui passa sol a demà; el que ja has fet desapareix demà (o llisca-ho cap a l’esquerra per esborrar-ho ara).</p>
       ${formItem('llista', l.id, 'Què has de fer avui?')}
       ${pa.length ? filesItems(pa, 'llista', l.id) : `<p class="help buit">${fa2.length ? 'Tot fet! 🎉' : 'Encara no hi has posat res.'}</p>`}
-      ${fa2.length ? `<h3 class="ll-fetes-cap">Fet avui (${fa2.length})</h3><ul class="rec-llista ll-fetes">${fa2.map((i) => `<li><button class="rec-check fet" data-avuirefa="${esc(i.id)}" aria-label="Torna-ho a pendent">✓</button><span><s>${esc(i.text)}</s></span></li>`).join('')}</ul>` : ''}
+      ${fa2.length ? `<h3 class="ll-fetes-cap">Fet avui (${fa2.length})</h3><ul class="rec-llista ll-fetes">${fa2.map((i) => filaItem('llista', l.id, i, `<button class="rec-check fet" data-avuirefa="${esc(i.id)}" aria-label="Torna-ho a pendent">✓</button><span><s>${esc(i.text)}</s></span>`)).join('')}</ul>` : ''}
       <div class="ll-peu">
         ${l.items.length ? `<button class="btn" data-llistacomparteix="${esc(l.id)}">Comparteix</button><button class="btn" data-llistaimprimeix="${esc(l.id)}">Imprimeix</button>` : ''}
       </div>`;
