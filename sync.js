@@ -15,8 +15,25 @@ const Sync = (() => {
   const META0 = { snap: {}, ultima: null, usuari: null, compSnap: {}, compUltima: null };
   const COMP0 = { enviats: {}, rebuts: {} };
 
+  // On es guarda la sessió: a localStorage i, a més, al magatzem gran (IndexedDB).
+  // Si l'iPhone esborra localStorage o és ple, la sessió no es perd i no cal tornar a entrar amb el correu.
+  const alGran = (fer) => { try { const db = window.__dadesDB; if (db) { const t = db.transaction('kv', 'readwrite'); fer(t.objectStore('kv')); } } catch (e) { /* res */ } };
+  const magatzemSessio = {
+    getItem(k) {
+      try { const v = localStorage.getItem(k); if (v !== null) return v; } catch (e) { /* res */ }
+      return k === AUTH && typeof window.__authIDB === 'string' ? window.__authIDB : null;
+    },
+    setItem(k, v) {
+      try { localStorage.setItem(k, v); } catch (e) { /* ple: queda al magatzem gran */ }
+      if (k === AUTH) { window.__authIDB = v; alGran((m) => m.put(v, AUTH)); }
+    },
+    removeItem(k) {
+      try { localStorage.removeItem(k); } catch (e) { /* res */ }
+      if (k === AUTH) { delete window.__authIDB; alGran((m) => m.delete(AUTH)); }
+    },
+  };
   const sb = disponible ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: AUTH },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: AUTH, storage: magatzemSessio },
   }) : null;
 
   let usuari = null;
@@ -293,7 +310,7 @@ const Sync = (() => {
   }
   async function surt() {
     try { await sb.auth.signOut(); } catch (e) { /* sense connexió: es tanca igualment aquí */ }
-    try { localStorage.removeItem(AUTH); } catch (e) { /* res */ }
+    magatzemSessio.removeItem(AUTH);
     usuari = null;
     meta = JSON.parse(JSON.stringify(META0));
     comp = JSON.parse(JSON.stringify(COMP0));
@@ -373,6 +390,8 @@ const Sync = (() => {
     $('#syncBtn')?.addEventListener('click', () => { ui.view = usuari ? 'ajustos' : 'entrada'; render(); window.scrollTo(0, 0); });
     if (!disponible) { posaEstat('off'); return; }
     posaEstat('sense-compte');
+    // Qui ja havia entrat abans d'aquesta versió: la sessió es copia també al magatzem gran
+    try { const v = localStorage.getItem(AUTH); if (v && v !== window.__authIDB) { window.__authIDB = v; alGran((m) => m.put(v, AUTH)); } } catch (e) { /* res */ }
     sb.auth.onAuthStateChange((_ev, sessio) => { setTimeout(() => canviUsuari(sessio?.user || null), 0); });
     sb.auth.getSession().then(({ data }) => canviUsuari(data.session?.user || null));
     addEventListener('online', () => programa(0));
@@ -481,7 +500,7 @@ const Sync = (() => {
     disponible,
     usuari: () => usuari,
     // Abans de saber si hi ha sessió: n'hi ha alguna de guardada en aquest dispositiu?
-    potserEntrat: () => { try { return Boolean(localStorage.getItem(AUTH)); } catch (e) { return false; } },
+    potserEntrat: () => Boolean(magatzemSessio.getItem(AUTH)),
     rebuts: () => Object.values(comp.rebuts),
     respostes: (plaId) => Object.entries(comp.enviats).filter(([k]) => k.startsWith(plaId + '|')).map(([k, r]) => ({ email: k.slice(plaId.length + 1), resposta: r })),
     canvi() { if (!aplicant && usuari) { posaEstat('sync'); programa(); } },

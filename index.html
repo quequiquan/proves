@@ -92,7 +92,8 @@
         r.onsuccess = function () {
           if (fet) return;
           try {
-            var db = r.result, g = db.transaction('kv').objectStore('kv').get(KEY);
+            var db = r.result, magatzem = db.transaction('kv').objectStore('kv');
+            var g = magatzem.get(KEY), ga = magatzem.get('qqq-auth');
             g.onerror = falla;
             g.onsuccess = function () {
               if (fet) return;
@@ -102,8 +103,10 @@
                 // L'iPhone ha buidat el magatzem: es comença de nou i tot torna del núvol (sense esborrar-hi res)
                 try { localStorage.removeItem(MARCA); localStorage.removeItem(KEY + '-sync'); } catch (e) { /* res */ }
               }
-              arrenca();
             };
+            // La sessió (haver entrat amb el correu) també es guarda aquí, per si localStorage la perd o és ple
+            ga.onsuccess = function () { if (typeof ga.result === 'string') window.__authIDB = ga.result; if (!fet && window.__dadesDB) arrenca(); };
+            ga.onerror = function () { if (!fet && window.__dadesDB) arrenca(); };
           } catch (e) { falla(); }
         };
       } catch (e) { falla(); }
