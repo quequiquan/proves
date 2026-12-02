@@ -318,7 +318,8 @@ const Fitxers = (() => {
   return {
     esLocal, alNuvol,
     async puja(id, blob, tipus, ext) {
-      if (alNuvol()) return sync().pujaDoc(id, blob, tipus, ext);
+      // Si el núvol no respon (sense connexió o servidor bloquejat), es guarda al mòbil i no es perd res
+      if (alNuvol()) { try { return await sync().pujaDoc(id, blob, tipus, ext); } catch (e) { window.registraSessio?.("Fitxer desat al mòbil", e); } }
       const e = String(ext || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin';
       const cami = `local/${id}.${e}`;
       await op('readwrite', (st) => st.put(tipus && blob.type !== tipus ? new Blob([blob], { type: tipus }) : blob, cami));
