@@ -1282,8 +1282,34 @@ function vistaEntrada() {
       <h1 class="entrada-galaxia">Galàxia</h1>
       <p class="entrada-sub">La teva agenda i tot el que has de recordar, en un sol lloc.</p>
       ${cos}
+      <button class="enllac diag-btn" id="diagEntrada">Problemes per entrar?</button>
+      <pre class="diag" id="diagRes" hidden></pre>
     </div>`;
 }
+// Diagnòstic: què guarda el mòbil (per saber per què demana d'entrar cada vegada). No mostra cap dada privada.
+async function diagnosticEntrada() {
+  const L = [];
+  let mida = 0, claus = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); const n = (localStorage.getItem(k) || '').length; mida += n + k.length; claus.push([k, n]); } } catch (e) { L.push('localStorage: no es pot llegir'); }
+  L.push('Versió: ' + (await caches.keys().catch(() => [])).join(', '));
+  L.push('localStorage: ' + Math.round(mida / 1024) + ' KB en ' + claus.length + ' claus');
+  claus.sort((a, b) => b[1] - a[1]).slice(0, 5).forEach(([k, n]) => L.push('  ' + k + ': ' + Math.round(n / 1024) + ' KB'));
+  try { localStorage.setItem('qqq-prova', 'x'.repeat(50000)); localStorage.removeItem('qqq-prova'); L.push('Escriure a localStorage: OK'); } catch (e) { L.push('Escriure a localStorage: FALLA (' + e.name + ')'); }
+  L.push('Magatzem gran: ' + (window.__dadesDB ? 'OK' : 'NO') + (window.__dadesBloquejades ? ' (bloquejat)' : ''));
+  let sessLS = false; try { sessLS = Boolean(localStorage.getItem('qqq-auth')); } catch (e) { /* res */ }
+  L.push('Sessió a localStorage: ' + (sessLS ? 'sí' : 'no') + ' · al magatzem gran: ' + (typeof window.__authIDB === 'string' ? 'sí' : 'no'));
+  try { const s2 = await sync()?.sessio?.(); L.push('Sessió activa ara: ' + (s2 ? 'sí' : 'no')); } catch (e) { L.push('Sessió activa: error ' + e.message); }
+  L.push('Pantalla: ' + (matchMedia('(display-mode: standalone)').matches ? 'app instal·lada' : 'navegador'));
+  try { const est = await navigator.storage?.estimate?.(); if (est) L.push('Espai: ' + Math.round(est.usage / 1048576) + ' MB de ' + Math.round(est.quota / 1048576) + ' MB'); } catch (e) { /* res */ }
+  try { L.push('Persistent: ' + (await navigator.storage?.persisted?.() ? 'sí' : 'no')); } catch (e) { /* res */ }
+  return L.join(String.fromCharCode(10));
+}
+$('#main').addEventListener('click', async (e) => {
+  if (!e.target.closest('#diagEntrada')) return;
+  const p = $('#diagRes');
+  p.hidden = false; p.textContent = 'Mirant…';
+  p.textContent = await diagnosticEntrada();
+});
 
 /* ---------- Pintar ---------- */
 /* ---------- Portada (el que surt en obrir l'app) ---------- */

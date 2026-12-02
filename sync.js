@@ -392,6 +392,7 @@ const Sync = (() => {
     posaEstat('sense-compte');
     // Qui ja havia entrat abans d'aquesta versió: la sessió es copia també al magatzem gran
     try { const v = localStorage.getItem(AUTH); if (v && v !== window.__authIDB) { window.__authIDB = v; alGran((m) => m.put(v, AUTH)); } } catch (e) { /* res */ }
+    try { navigator.storage?.persist?.(); } catch (e) { /* demana al mòbil que no esborri el que guarda l'app */ }
     sb.auth.onAuthStateChange((_ev, sessio) => { setTimeout(() => canviUsuari(sessio?.user || null), 0); });
     sb.auth.getSession().then(({ data }) => canviUsuari(data.session?.user || null));
     addEventListener('online', () => programa(0));
@@ -501,6 +502,7 @@ const Sync = (() => {
     usuari: () => usuari,
     // Abans de saber si hi ha sessió: n'hi ha alguna de guardada en aquest dispositiu?
     potserEntrat: () => Boolean(magatzemSessio.getItem(AUTH)),
+    sessio: async () => (sb ? (await sb.auth.getSession()).data.session?.user?.id || null : null),
     rebuts: () => Object.values(comp.rebuts),
     respostes: (plaId) => Object.entries(comp.enviats).filter(([k]) => k.startsWith(plaId + '|')).map(([k, r]) => ({ email: k.slice(plaId.length + 1), resposta: r })),
     canvi() { if (!aplicant && usuari) { posaEstat('sync'); programa(); } },

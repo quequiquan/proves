@@ -1465,3 +1465,7 @@ button.gx-pindola, .gx-pindola { color: color-mix(in srgb, var(--text) 82%, var(
 .comp-sugg .ll-chip { border-style: dashed; }
 .comp-sugg .ll-chip small { font-weight: 600; opacity: .7; }
 .comp-sugg .ja-hi { border-style: solid; border-color: #E8590C; color: #E8590C; background: color-mix(in srgb, #E8590C 8%, var(--surface)); cursor: default; }
+
+/* Entrada: diagnòstic */
+.entrada .diag-btn { margin-top: 28px; font-size: 14px; opacity: .7; }
+.entrada .diag { text-align: left; white-space: pre-wrap; font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
