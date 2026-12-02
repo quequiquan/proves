@@ -29,11 +29,34 @@ const Sync = (() => {
     },
     removeItem(k) {
       try { localStorage.removeItem(k); } catch (e) { /* res */ }
-      if (k === AUTH) { delete window.__authIDB; alGran((m) => m.delete(AUTH)); }
+      // Si el servidor està bloquejat (quota exhaurida), la sessió no és dolenta: es guarda per quan torni a funcionar
+      if (k === AUTH && window.__servidorBloquejat && !window.__surtDeVeritat) { registra('Servidor bloquejat: la sessió es conserva'); return; }
+      if (k === AUTH) { registra('ESBORRA LA SESSIÓ'); delete window.__authIDB; alGran((m) => m.delete(AUTH)); }
     },
   };
+  // Registre curt del que passa amb la sessió (per entendre per què es perd). Mai no s'hi guarden claus ni correus.
+  const REG = 'qqq-registre-sessio';
+  const segur = (v) => {
+    if (v instanceof Error) return v.name + ': ' + v.message;
+    if (typeof v === 'string') return v.length > 60 || /^[A-Za-z0-9_.-]{10,}$/.test(v) || v.includes('@') ? '' : v;
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    if (v && typeof v === 'object' && (v.message || v.status)) return [v.name, v.status, v.code, v.message].filter(Boolean).join(' ');
+    return '';
+  };
+  function registra(...parts) {
+    try {
+      const l = JSON.parse(localStorage.getItem(REG) || '[]');
+      const d = new Date();
+      l.push(d.toLocaleDateString('ca', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('ca') + ' ' + parts.map(segur).filter(Boolean).join(' ').slice(0, 160));
+      localStorage.setItem(REG, JSON.stringify(l.slice(-60)));
+    } catch (e) { /* res */ }
+  }
+  window.registraSessio = registra;
+  const IMPORTANT = /remove|refresh|error|invalid|not valid|signOut|expired|recover|SIGNED|visibility/i;
   const sb = disponible ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: AUTH, storage: magatzemSessio },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: AUTH, storage: magatzemSessio,
+      debug: (_cap, ...args) => { const txt = args.filter((a) => typeof a === 'string').join(' '); if (/exceed_|restricted/i.test(args.map((a) => (a && (a.message || a.error?.message)) || '').join(' '))) window.__servidorBloquejat = true;
+        if (IMPORTANT.test(txt) || args.some((a) => a instanceof Error || (a && a.error))) registra(...args.map((a) => (a && a.error ? a.error : typeof a === 'string' ? a.slice(0, 60) : a))); } },
   }) : null;
 
   let usuari = null;
@@ -309,6 +332,7 @@ const Sync = (() => {
     if (error) throw error;
   }
   async function surt() {
+    window.__surtDeVeritat = true;
     try { await sb.auth.signOut(); } catch (e) { /* sense connexió: es tanca igualment aquí */ }
     magatzemSessio.removeItem(AUTH);
     usuari = null;
@@ -393,7 +417,8 @@ const Sync = (() => {
     // Qui ja havia entrat abans d'aquesta versió: la sessió es copia també al magatzem gran
     try { const v = localStorage.getItem(AUTH); if (v && v !== window.__authIDB) { window.__authIDB = v; alGran((m) => m.put(v, AUTH)); } } catch (e) { /* res */ }
     try { navigator.storage?.persist?.(); } catch (e) { /* demana al mòbil que no esborri el que guarda l'app */ }
-    sb.auth.onAuthStateChange((_ev, sessio) => { setTimeout(() => canviUsuari(sessio?.user || null), 0); });
+    registra('Arrencada', 'sessió guardada: ' + (magatzemSessio.getItem(AUTH) ? 'sí' : 'no'));
+    sb.auth.onAuthStateChange((_ev, sessio) => { registra('Esdeveniment', _ev); setTimeout(() => canviUsuari(sessio?.user || null), 0); });
     sb.auth.getSession().then(({ data }) => canviUsuari(data.session?.user || null));
     addEventListener('online', () => programa(0));
     addEventListener('offline', () => posaEstat('offline'));
@@ -502,6 +527,7 @@ const Sync = (() => {
     usuari: () => usuari,
     // Abans de saber si hi ha sessió: n'hi ha alguna de guardada en aquest dispositiu?
     potserEntrat: () => Boolean(magatzemSessio.getItem(AUTH)),
+    haviaEntrat: () => Boolean(meta.usuari),
     sessio: async () => (sb ? (await sb.auth.getSession()).data.session?.user?.id || null : null),
     rebuts: () => Object.values(comp.rebuts),
     respostes: (plaId) => Object.entries(comp.enviats).filter(([k]) => k.startsWith(plaId + '|')).map(([k, r]) => ({ email: k.slice(plaId.length + 1), resposta: r })),

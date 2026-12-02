@@ -1302,6 +1302,7 @@ async function diagnosticEntrada() {
   L.push('Pantalla: ' + (matchMedia('(display-mode: standalone)').matches ? 'app instal·lada' : 'navegador'));
   try { const est = await navigator.storage?.estimate?.(); if (est) L.push('Espai: ' + Math.round(est.usage / 1048576) + ' MB de ' + Math.round(est.quota / 1048576) + ' MB'); } catch (e) { /* res */ }
   try { L.push('Persistent: ' + (await navigator.storage?.persisted?.() ? 'sí' : 'no')); } catch (e) { /* res */ }
+  try { const reg = JSON.parse(localStorage.getItem('qqq-registre-sessio') || '[]'); if (reg.length) L.push('', 'Registre:', ...reg.slice(-25)); } catch (e) { /* res */ }
   return L.join(String.fromCharCode(10));
 }
 $('#main').addEventListener('click', async (e) => {
@@ -3411,6 +3412,8 @@ $('#main').addEventListener('change', (e) => {
 });
 function errorEntrada(err) {
   const m = String(err?.message || err || '');
+  window.registraSessio?.('Error en entrar', err);
+  if (/exceed_|restricted/i.test(m)) return 'El servidor de Galàxia ha arribat al límit gratuït del mes i ara no deixa entrar ni sincronitzar. Les teves dades són al mòbil i no es perden.';
   if (/NOMES_CONVIDATS|not allowed|signups? not allowed|403/i.test(m)) return "Aquesta app és només per a persones convidades. Demana a qui te l'ha passat que t'hi afegeixi i torna-ho a provar.";
   if (/rate|seconds|too many/i.test(m)) return "Massa intents seguits. Espera uns minuts i torna-ho a provar.";
   if (/expired|invalid|token/i.test(m)) return 'El codi no és correcte o ha caducat. Torna-ho a provar.';
@@ -6988,7 +6991,8 @@ if (PROVES) $('#provesTag').hidden = false;
 // S'espera que estigui carregat sync.js (index.html avisa amb «galaxia-llesta»). La primera vegada es demana d'entrar amb el correu.
 addEventListener('galaxia-llesta', () => {
   ui.view = 'inici';
-  if (sync()?.disponible && !sync().potserEntrat() && !llegeixPref('senseCompte', false)) ui.view = 'entrada';
+  // Si aquest mòbil ja havia entrat (i no se n'ha sortit), s'obre igualment: les dades hi són. El botó de dalt permet tornar a entrar.
+  if (sync()?.disponible && !sync().potserEntrat() && !sync().haviaEntrat() && !llegeixPref('senseCompte', false)) ui.view = 'entrada';
   render();
   actualitzaExterns();
   setInterval(() => { if (document.visibilityState === 'visible') actualitzaExterns(); }, 15 * 60 * 1000);
