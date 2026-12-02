@@ -303,6 +303,18 @@ const Fitxers = (() => {
   const alNuvol = () => Boolean(usuari() || sync()?.potserEntrat());
   const urls = {};
   const llegeixLocal = async (cami) => { const b = await op('readonly', (st) => st.get(cami)); if (!b) throw new Error('No trobat'); return b; };
+  // Fotos i àudios del núvol: es baixen una sola vegada i se'n guarda una còpia al mòbil (cada baixada gasta la quota del servidor)
+  const esMedia = (c) => /[.](jpe?g|png|webp|gif|heic|heif|m4a|mp3|aac|ogg|oga|wav|webm|mp4|caf)$/i.test(String(c || ''));
+  const delCau = async (cami) => { try { return (await op('readonly', (st) => st.get('cau/' + cami))) || null; } catch (e) { return null; } };
+  async function baixaNuvol(cami) {
+    const guardat = await delCau(cami);
+    if (guardat) return guardat;
+    const r = await fetch(await sync().urlDoc(cami));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const b = await r.blob();
+    try { await op('readwrite', (st) => st.put(b, 'cau/' + cami)); } catch (e) { /* sense espai: es farà servir igualment */ }
+    return b;
+  }
   return {
     esLocal, alNuvol,
     async puja(id, blob, tipus, ext) {
@@ -314,18 +326,21 @@ const Fitxers = (() => {
       return cami;
     },
     async url(cami, nomDescarrega, segons) {
-      if (!esLocal(cami)) return sync().urlDoc(cami, nomDescarrega, segons);
+      if (!esLocal(cami) && (nomDescarrega || segons || !esMedia(cami))) return sync().urlDoc(cami, nomDescarrega, segons);
+      if (!esLocal(cami)) { if (!urls[cami]) urls[cami] = URL.createObjectURL(await baixaNuvol(cami)); return urls[cami]; }
       if (!urls[cami]) urls[cami] = URL.createObjectURL(await llegeixLocal(cami));
       return urls[cami];
     },
     async blob(cami) {
       if (esLocal(cami)) return llegeixLocal(cami);
-      const r = await fetch(await sync().urlDoc(cami));
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.blob();
+      return baixaNuvol(cami);
     },
     async esborra(cami) {
-      if (!esLocal(cami)) return sync()?.esborraDoc(cami);
+      if (!esLocal(cami)) {
+        if (urls[cami]) { URL.revokeObjectURL(urls[cami]); delete urls[cami]; }
+        try { await op('readwrite', (st) => st.delete('cau/' + cami)); } catch (e) { /* res */ }
+        return sync()?.esborraDoc(cami);
+      }
       if (urls[cami]) { URL.revokeObjectURL(urls[cami]); delete urls[cami]; }
       await op('readwrite', (st) => st.delete(cami));
     },

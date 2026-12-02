@@ -12,7 +12,7 @@ const Sync = (() => {
   const MKEY = KEY + '-sync';
   const CKEY = KEY + '-comp';
   const COLS = ['tipus', 'persones', 'plans', 'recordatoris', 'llistes', 'compres', 'memoria', 'documents', 'notesveu'];
-  const META0 = { snap: {}, ultima: null, usuari: null, compSnap: {}, compUltima: null };
+  const META0 = { snap: {}, ultima: null, usuari: null, compSnap: {}, compUltima: null, vist: {} };
   const COMP0 = { enviats: {}, rebuts: {} };
 
   // On es guarda la sessió: a localStorage i, a més, al magatzem gran (IndexedDB).
@@ -174,12 +174,35 @@ const Sync = (() => {
   async function baixa() {
     const primer = !meta.ultima;
     const desde = primer ? null : new Date(new Date(meta.ultima).getTime() - 10000).toISOString();
-    const files = await totes(() => {
-      let q = sb.from('registres').select('coleccio,id,dades,esborrat,actualitzat')
-        .eq('propietari', usuari.id).eq('entorn', ENTORN).order('actualitzat');
-      return desde ? q.gte('actualitzat', desde) : q;
-    });
-    if (!files.length) return false;
+    let files;
+    if (primer) {
+      files = await totes(() => sb.from('registres').select('coleccio,id,dades,esborrat,actualitzat')
+        .eq('propietari', usuari.id).eq('entorn', ENTORN).order('actualitzat'));
+    } else {
+      // Primer només «què ha canviat i quan» (pocs bytes); el contingut, només del que encara no s'ha baixat.
+      // Abans es tornava a baixar sencer l'últim registre cada 20 segons i això esgotava la quota del servidor.
+      const lleus = await totes(() => sb.from('registres').select('coleccio,id,actualitzat')
+        .eq('propietari', usuari.id).eq('entorn', ENTORN).order('actualitzat').gte('actualitzat', desde));
+      meta.vist ||= {};
+      const nous = lleus.filter((f) => meta.vist[f.coleccio + ':' + f.id] !== f.actualitzat);
+      if (!nous.length) return false;
+      const volem = new Set(nous.map((f) => f.coleccio + ':' + f.id + '|' + f.actualitzat));
+      const ids = [...new Set(nous.map((f) => f.id))];
+      files = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const tros = ids.slice(i, i + 100);
+        files.push(...(await totes(() => sb.from('registres').select('coleccio,id,dades,esborrat,actualitzat')
+          .eq('propietari', usuari.id).eq('entorn', ENTORN).in('id', tros))));
+      }
+      files = files.filter((f) => volem.has(f.coleccio + ':' + f.id + '|' + f.actualitzat)).sort((a, b) => (a.actualitzat < b.actualitzat ? -1 : 1));
+      if (!files.length) return false;
+    }
+    // Recorda què ja s'ha baixat (només els darrers minuts: és el que pot tornar a sortir)
+    meta.vist ||= {};
+    files.forEach((f) => { meta.vist[f.coleccio + ':' + f.id] = f.actualitzat; });
+    const darrer = files.reduce((m, f) => (f.actualitzat > m ? f.actualitzat : m), meta.ultima || '');
+    const limit = new Date(new Date(darrer).getTime() - 60000).toISOString();
+    for (const k in meta.vist) if (meta.vist[k] < limit) delete meta.vist[k];
     if (primer) fusionaPrimer(files);
     const ara = mapa();
     let canvi = primer;
