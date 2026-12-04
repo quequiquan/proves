@@ -356,6 +356,13 @@ fieldset > input { margin-top: 8px; }
 @media (max-width: 380px) {
   .brand-nom b { font-size: 17px; }
 }
+/* App instal·lada a l'iPhone: de vegades (sobretot després de tancar el teclat) l'iPhone es "creu"
+   que la pantalla és més curta i el menu de baix (bottom: 0) queda surant a mitja pantalla.
+   Mesurant des de dalt amb 100lvh (alçada real de la pantalla) sempre queda enganxat a baix. */
+@media (max-width: 760px) and (display-mode: standalone) {
+  .tabs { bottom: auto; top: 100lvh; transform: translateY(-100%); }
+  .top .nou { bottom: auto; top: calc(100lvh - 134px - var(--safe-b)); }
+}
 
 /* ---------- Entrada (correu + codi) ---------- */
 body.mode-entrada .tabs, body.mode-entrada .top .nou, body.mode-entrada .sync-pill { display: none !important; }
