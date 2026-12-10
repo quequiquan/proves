@@ -1476,3 +1476,8 @@ button.gx-pindola, .gx-pindola { color: color-mix(in srgb, var(--text) 82%, var(
 /* Entrada: diagnòstic */
 .entrada .diag-btn { margin-top: 28px; font-size: 14px; opacity: .7; }
 .entrada .diag { text-align: left; white-space: pre-wrap; font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+
+/* Avís: el mòbil ha perdut la sessió del compte */
+.avis-sessio { display: block; width: calc(100% - 32px); max-width: 760px; margin: 10px auto 0; padding: 10px 14px; border: 1px solid #E8A33D; border-radius: 12px;
+  background: var(--warn-bg); color: var(--warn-text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.avis-sessio span { text-decoration: underline; }

@@ -3103,6 +3103,7 @@ function render() {
   if (marca && !marca.querySelector('.w-galaxia')) marca.innerHTML = '<span class="w-galaxia">Galàxia</span>';
   if (ui.view === 'inici') requestAnimationFrame(ajustaPortada);
   if ($('#syncBtn') && sync()?.disponible) $('#syncBtn').hidden = ui.view === 'entrada';
+  sync()?.avisSessio?.();
   $$('#tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.view === ui.view ? 'page' : 'false'));
   const focus = document.activeElement?.id === 'cerca' ? document.activeElement.selectionStart : null;
   $('#main').innerHTML = `<div class="vista vista-${ui.view}">${VISTES[ui.view]()}</div>`;

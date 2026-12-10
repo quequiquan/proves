@@ -60,6 +60,7 @@ const Sync = (() => {
   }) : null;
 
   let usuari = null;
+  let comprovat = false; // ja s'ha mirat si hi ha sessió guardada (evita que l'avís surti un moment en obrir)
   let estat = disponible ? 'sense-compte' : 'off', detall = '';
   let ocupat = null, repetir = false, temps = null, aplicant = false;
   let meta = llegeix(MKEY, META0);
@@ -394,10 +395,23 @@ const Sync = (() => {
       b.querySelector('span').textContent = TEXTOS[e] || '';
       b.title = d || TEXTOS[e] || '';
     }
+    avisSessio();
     if (ui.view === 'ajustos') {
       const s = $('#seccioCompte');
       if (s) { s.outerHTML = html(); bind(); }
     }
+  }
+  // Avís a dalt quan aquest mòbil havia entrat amb el correu però ha perdut la sessió (no rep res del núvol)
+  function avisSessio() {
+    const perduda = disponible && comprovat && !usuari && Boolean(meta.usuari) && ui.view !== 'entrada';
+    let el = $('#avisSessio');
+    if (!perduda) { el?.remove(); return; }
+    if (el) return;
+    el = document.createElement('button');
+    el.id = 'avisSessio'; el.type = 'button'; el.className = 'avis-sessio';
+    el.innerHTML = '<b>No estàs connectat al teu compte.</b> <span>Toca aquí per tornar a entrar amb el correu.</span>';
+    el.addEventListener('click', () => { ui.view = 'entrada'; render(); window.scrollTo(0, 0); });
+    $('#main')?.before(el);
   }
   const hora = (iso) => (iso ? new Date(iso).toLocaleString('ca', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
@@ -442,7 +456,8 @@ const Sync = (() => {
     try { navigator.storage?.persist?.(); } catch (e) { /* demana al mòbil que no esborri el que guarda l'app */ }
     registra('Arrencada', 'sessió guardada: ' + (magatzemSessio.getItem(AUTH) ? 'sí' : 'no'));
     sb.auth.onAuthStateChange((_ev, sessio) => { registra('Esdeveniment', _ev); setTimeout(() => canviUsuari(sessio?.user || null), 0); });
-    sb.auth.getSession().then(({ data }) => canviUsuari(data.session?.user || null));
+    sb.auth.getSession().then(async ({ data }) => { await canviUsuari(data.session?.user || null); comprovat = true; avisSessio(); })
+      .catch(() => { comprovat = true; avisSessio(); });
     addEventListener('online', () => programa(0));
     addEventListener('offline', () => posaEstat('offline'));
     addEventListener('focus', () => programa(0));
@@ -551,6 +566,7 @@ const Sync = (() => {
     // Abans de saber si hi ha sessió: n'hi ha alguna de guardada en aquest dispositiu?
     potserEntrat: () => Boolean(magatzemSessio.getItem(AUTH)),
     haviaEntrat: () => Boolean(meta.usuari),
+    avisSessio,
     sessio: async () => (sb ? (await sb.auth.getSession()).data.session?.user?.id || null : null),
     rebuts: () => Object.values(comp.rebuts),
     respostes: (plaId) => Object.entries(comp.enviats).filter(([k]) => k.startsWith(plaId + '|')).map(([k, r]) => ({ email: k.slice(plaId.length + 1), resposta: r })),
