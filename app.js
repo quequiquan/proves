@@ -1570,12 +1570,28 @@ $('#main').addEventListener('input', (e) => {
 });
 // Elements d'una llista (Llista i Compres): casella per marcar i text per corregir
 const nouId = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-function filesItems(items, col, lid) {
-  return `<ul class="rec-llista">${items.map((it) => filaItem(col, lid, it, `
-      <button class="rec-check" data-chk="${col}|${esc(lid)}|${esc(it.id)}" aria-label="Fet"></button>
-      <button class="rec-text" data-itedita="${col}|${esc(lid)}|${esc(it.id)}"><span>${esc(it.text)}</span>${lid === AVUI_LL ? marcaDia(it) : ''}</button>`)).join('')}</ul>`;
+// Una cosa d'una llista pot portar, a més del text, un enllaç, una nota, fotos i arxius (p. ex. un regal vist a internet)
+const URL_ITEM = /https?:\/\/[^\s<>"]+/i;
+function itemDeText(t) {
+  const txt = String(t || '').trim(), m = txt.match(URL_ITEM), it = { id: nouId('i'), text: txt.slice(0, 200), fet: false };
+  if (m) {
+    it.url = m[0].replace(/[).,;]+$/, '').slice(0, 2000);
+    const resta = txt.replace(m[0], ' ').replace(/\s+/g, ' ').replace(/^[\s|·:-]+|[\s|·:-]+$/g, '').trim();
+    it.text = (resta || domini(it.url)).slice(0, 200);
+  }
+  return it;
 }
-const formItem = (col, lid, ph) => `<form class="rec-nou" data-formitem="${col}|${esc(lid)}" autocomplete="off"><input name="text" placeholder="${esc(ph)}" maxlength="200" enterkeyhint="done"><button class="btn primary">Afegeix</button></form>`;
+const teExtres = (it) => Boolean(it.url || it.nota || (it.imatges || []).length || (it.adjunts || []).length);
+const extresItem = (lid, it) => `<div class="it-extres">${it.nota ? `<p class="it-nota">${esc(curtM(it.nota, 160))}</p>` : ''}${it.url ? `<a class="it-url" href="${esc(it.url)}" target="_blank" rel="noopener">🔗 ${esc(domini(it.url))}</a>` : ''}${(it.imatges || []).length ? `<div class="mem-imgs">${it.imatges.map((im) => `<button type="button" class="rec-img" data-itimg="${esc(lid)}~${esc(it.id)}|${esc(im.id)}"><img src="${esc(im.mini)}" alt=""></button>`).join('')}</div>` : ''}${xipsAdj('it', lid + '~' + it.id, it.adjunts)}</div>`;
+function filesItems(items, col, lid) {
+  return `<ul class="rec-llista">${items.map((it) => {
+    const txt = `<button class="rec-text" data-itedita="${col}|${esc(lid)}|${esc(it.id)}"><span>${esc(it.text)}</span>${lid === AVUI_LL ? marcaDia(it) : ''}</button>`;
+    return filaItem(col, lid, it, `
+      <button class="rec-check" data-chk="${col}|${esc(lid)}|${esc(it.id)}" aria-label="Fet"></button>
+      ${col !== 'compres' && teExtres(it) ? `<div class="it-col">${txt}${extresItem(lid, it)}</div>` : txt}`);
+  }).join('')}</ul>`;
+}
+const formItem = (col, lid, ph) => `<form class="rec-nou" data-formitem="${col}|${esc(lid)}" autocomplete="off"><input name="text" placeholder="${esc(ph)}" maxlength="${col === 'compres' ? 200 : 2000}" enterkeyhint="done"><button class="btn primary">Afegeix</button></form>`;
 /* ---------- La llista «Avui»: les coses a fer el dia d'avui (fixa, la primera de Llistes) ---------- */
 // Té un id fix perquè sigui la mateixa a tots els aparells. Es crea només quan es fa servir.
 const AVUI_LL = 'l-avui';
@@ -1691,7 +1707,10 @@ function peuCarpeta(k) {
 const adjDe = (d) => ({ id: nouId('a'), titol: String(d.titol || 'Document').slice(0, 80), tipus: d.tipus || 'application/octet-stream', cami: d.cami, nomFitxer: d.nomFitxer || '', mida: d.mida || 0 });
 const xipsAdj = (on, oid, llista) => ((llista || []).length ? `<div class="adj-llista">${llista.map((a) => `<button type="button" class="adj" data-adj="${on}|${esc(oid)}|${esc(a.id)}"><b style="--fc:${(CATS_DOC.find((c) => c.id === catDoc(a)) || CATS_DOC[6]).c}">${esc(etiquetaDoc(a))}</b><span>${esc(a.titol)}</span></button>`).join('')}</div>` : '');
 const botoAdj = (id, pujant) => `<label class="btn rec-afoto${pujant ? ' ocupat' : ''}"><input type="file" id="${id}" multiple hidden ${pujant ? 'disabled' : ''}>${pujant ? 'Pujant…' : 'Afegeix un PDF o un arxiu'}</label>`;
-const amoAdj = (on, oid) => (on === 'mem' ? state.memoria : state.recordatoris).find((x) => x.id === oid);
+const amoAdj = (on, oid) => {
+  if (on === 'it') { const [l, i] = String(oid).split('~'); return state.llistes.find((x) => x.id === l)?.items.find((x) => x.id === i); }
+  return (on === 'mem' ? state.memoria : state.recordatoris).find((x) => x.id === oid);
+};
 // Esborra del núvol (o del mòbil) els fitxers que ja no fa servir ningú, passat el temps de Desfés
 function netejaFitxers(camins, encaraHiEs) {
   setTimeout(() => { if (!encaraHiEs()) camins.filter(Boolean).forEach((c) => Fitxers.esborra(c).catch(() => {})); }, 7000);
@@ -1762,7 +1781,8 @@ function contingutDe(o) {
     return { ...buit, titol: x.titol, docs: [x] };
   }
   if (o.k === 'llista') { const its = x.items.filter((i) => !i.fet).map((i) => i.text); return { ...buit, titol: x.nom, text: its.join('\n'), items: its }; }
-  if (o.k === 'item' || o.k === 'compra') return { ...buit, titol: x.text, items: [x.text] };
+  if (o.k === 'item') return { ...buit, titol: x.text, text: x.nota || '', items: [x.text], url: x.url || '', imatges: x.imatges || [], docs: x.adjunts || [] };
+  if (o.k === 'compra') return { ...buit, titol: x.text, items: [x.text] };
   if (o.k === 'rec') {
     const subs = (x.subtasques || []).filter((s) => !s.fet).map((s) => s.text);
     return { ...buit, titol: x.text, text: [x.notes, ...subs.map((s) => '• ' + s), x.lloc].filter(Boolean).join('\n'), imatges: x.imatges || [], docs: x.adjunts || [], url: x.url || '', subs };
@@ -1776,7 +1796,8 @@ function appsPossibles(o, c) {
     if (a === propia) return false;
     if (a === 'mem' || a === 'rec') return true;   // hi caben text, fotos i arxius
     if (a === 'docs') return o.k !== 'item' && o.k !== 'compra';
-    return !ambFitxers;   // a una llista o a Compres només hi va text
+    if (a === 'llista') return true;   // a qualsevol llista hi caben enllaços, fotos i arxius
+    return !ambFitxers && !c.url;   // a Compres només hi va text
   });
 }
 // Destins dins de cada micro-app: [id, nom, ajuda]
@@ -1815,7 +1836,17 @@ async function posaA(a, desti, c, o) {
     state.recordatoris.push(r); creats.push(['recordatoris', r.id]);
   } else if (a === 'llista') {
     const l = state.llistes.find((x) => x.id === desti);
-    (c.items || [c.titol]).filter(Boolean).forEach((t) => { const it = { id: nouId('i'), text: String(t).slice(0, 200), fet: false, ...(esAvuiLl(l) ? { dia: avui() } : {}) }; l.items.push(it); creats.push(['item', l.id, it.id]); });
+    const una = !c.items;
+    (c.items || [c.titol || (c.url ? domini(c.url) : '')]).filter(Boolean).forEach((t) => {
+      const it = { id: nouId('i'), text: String(t).slice(0, 200), fet: false, ...(esAvuiLl(l) ? { dia: avui() } : {}) };
+      if (una) {   // una sola cosa: es queda amb l'enllaç, el text, les fotos i els arxius
+        if (c.url) it.url = c.url;
+        if (c.text) it.nota = c.text.slice(0, 3000);
+        if (c.imatges.length) it.imatges = c.imatges.map((i) => ({ ...i }));
+        if (c.docs.length) it.adjunts = c.docs.map(adjDe);
+      }
+      l.items.push(it); creats.push(['item', l.id, it.id]);
+    });
   } else if (a === 'compres') {
     (c.items || [c.titol]).filter(Boolean).forEach((t) => {
       const igual = state.compres.find((y) => normal(y.text) === normal(t) && carpetaItem('compres', y) === carpeta);
@@ -4296,7 +4327,7 @@ $('#main').addEventListener('click', async (e) => {
         if (altra) { altres.push(`${l} (${nomCarpeta('compres', carpetaItem('compres', altra))})`); return; }
       }
       if (igual) { igual.fet = false; n++; return; }
-      llista.push(on === 'compres' ? { id: nouId('c'), text: l.slice(0, 200), fet: false, carpeta: lid || '', creat: new Date().toISOString() } : { id: nouId('i'), text: l.slice(0, 200), fet: false });
+      llista.push(on === 'compres' ? { id: nouId('c'), text: l.slice(0, 200), fet: false, carpeta: lid || '', creat: new Date().toISOString() } : itemDeText(l));
       n++;
     });
     if (altres.length) { save(); render(); toast((n ? (n === 1 ? '1 afegit. ' : n + ' afegits. ') : '') + 'Ja els tenies a una altra botiga: ' + altres.join(', '), 7000); return; }
@@ -5227,7 +5258,8 @@ $('#main').addEventListener('submit', async (e) => {
   if (!f.dataset.formitem) return;
   e.preventDefault();
   const [col, lid] = f.dataset.formitem.split('|');
-  const text = f.elements.text.value.trim().slice(0, 200), llista = itemsDe(col, lid);
+  const nouIt = col === 'compres' ? null : itemDeText(f.elements.text.value);
+  const text = nouIt ? nouIt.text : f.elements.text.value.trim().slice(0, 200), llista = itemsDe(col, lid);
   if (!text || !llista) { f.elements.text.focus(); return; }
   const igual = llista.find((x) => normal(x.text) === normal(text) && (col !== 'compres' || carpetaItem('compres', x) === (lid || '')));
   if (igual && !igual.fet) {
@@ -5253,7 +5285,7 @@ $('#main').addEventListener('submit', async (e) => {
     if (r === 'fet') { f.elements.text.value = ''; document.querySelector(`[data-formitem="${f.dataset.formitem}"] input`)?.focus(); return; }
   }
   if (igual) igual.fet = false;
-  else llista.push(col === 'compres' ? { id: nouId('c'), text, fet: false, carpeta: lid || '', creat: new Date().toISOString() } : { id: nouId('i'), text, fet: false });
+  else llista.push(col === 'compres' ? { id: nouId('c'), text, fet: false, carpeta: lid || '', creat: new Date().toISOString() } : nouIt);
   save(); render();
   document.querySelector(`[data-formitem="${f.dataset.formitem}"] input`)?.focus();
 });
@@ -5360,6 +5392,15 @@ $('#main').addEventListener('click', async (e) => {
     state.memoria.splice(lloc, 1); ui.memEdita = ''; save(); render();
     toastDesfes(`Esborrada: ${f.titol}`, () => { state.memoria.splice(lloc, 0, copia); save(); render(); });
     netejaFitxers([...(copia.imatges || []), ...(copia.adjunts || [])].map((x) => x.cami), () => state.memoria.some((x) => x.id === copia.id));
+    return;
+  }
+  const ii = t.closest('[data-itimg]');
+  if (ii) {
+    const [oid, imid] = ii.dataset.itimg.split('|');
+    const it = amoAdj('it', oid), im = it && (it.imatges || []).find((x) => x.id === imid);
+    if (im) obreFoto(it.text, it.imatges.slice(), it.imatges.indexOf(im), {
+      treu: (x) => { it.imatges = it.imatges.filter((y) => y.id !== x.id); save(); Fitxers.esborra(x.cami).catch(() => {}); render(); },
+    });
     return;
   }
   const mi = t.closest('[data-memimg]');
@@ -6796,6 +6837,7 @@ function fitxersDeCopia(d) {
     ...(d.memoria || []).flatMap((f) => (f.imatges || []).map((i) => i.cami)),
     ...(d.recordatoris || []).flatMap((r) => (r.imatges || []).map((i) => i.cami)),
     ...[...(d.memoria || []), ...(d.recordatoris || [])].flatMap((o) => (o.adjunts || []).map((a) => a.cami)),
+    ...(d.llistes || []).flatMap((l) => l.items || []).flatMap((it) => [...(it.imatges || []), ...(it.adjunts || [])].map((x) => x.cami)),
     ...(d.documents || []).map((x) => x.cami),
     ...(d.notesveu || []).map((n) => n.audio?.cami),
   ].filter(Boolean);
@@ -6976,6 +7018,7 @@ async function importaCompleta(fitxer) {
   const tipusDe = {};
   (d.documents || []).forEach((x) => { if (x.cami) tipusDe[x.cami] = x.tipus; });
   [...(d.memoria || []), ...(d.recordatoris || [])].forEach((o) => (o.adjunts || []).forEach((a) => { if (a.cami) tipusDe[a.cami] = a.tipus; }));
+  (d.llistes || []).flatMap((l) => l.items || []).forEach((it) => (it.adjunts || []).forEach((a) => { if (a.cami) tipusDe[a.cami] = a.tipus; }));
   (d.notesveu || []).forEach((n) => { if (n.audio?.cami) tipusDe[n.audio.cami] = n.audio.tipus; });
   const nous = {};
   let fallen = 0;
@@ -6997,6 +7040,7 @@ async function importaCompleta(fitxer) {
   (d.memoria || []).forEach((f) => (f.imatges || []).forEach(canvia));
   (d.recordatoris || []).forEach((r) => (r.imatges || []).forEach(canvia));
   [...(d.memoria || []), ...(d.recordatoris || [])].forEach((o) => (o.adjunts || []).forEach(canvia));
+  (d.llistes || []).flatMap((l) => l.items || []).forEach((it) => [...(it.imatges || []), ...(it.adjunts || [])].forEach(canvia));
   (d.documents || []).forEach(canvia);
   (d.notesveu || []).forEach((n) => canvia(n.audio));
   state = normalize(d); save(); render();
