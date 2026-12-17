@@ -1840,8 +1840,10 @@ async function posaA(a, desti, c, o) {
     (c.items || [c.titol || (c.url ? domini(c.url) : '')]).filter(Boolean).forEach((t) => {
       const it = { id: nouId('i'), text: String(t).slice(0, 200), fet: false, ...(esAvuiLl(l) ? { dia: avui() } : {}) };
       if (una) {   // una sola cosa: es queda amb l'enllaç, el text, les fotos i els arxius
-        if (c.url) it.url = c.url;
-        if (c.text) it.nota = c.text.slice(0, 3000);
+        let url = c.url || '', nota = c.text || '';
+        if (!url) { const m = nota.match(URL_ITEM); if (m) { url = m[0]; nota = nota.replace(m[0], '').trim(); } }
+        if (url) it.url = url;
+        if (nota) it.nota = nota.slice(0, 3000);
         if (c.imatges.length) it.imatges = c.imatges.map((i) => ({ ...i }));
         if (c.docs.length) it.adjunts = c.docs.map(adjDe);
       }
@@ -4767,12 +4769,17 @@ async function mouSafata(claus) {
   }).filter(Boolean);
   if (!items.length) return;
   const opcions = [['§', `Carpetes de ${NOM_APP.mem}`], ...destinsDe('mem').map(([id, n, aj]) => ['mem|' + id, n, aj]),
-    ['§', 'Altres micro-apps'], ['docs|', NOM_APP.docs + ' ›', '']];
+    ['§', 'Altres micro-apps'], ['docs|', NOM_APP.docs + ' ›', ''], ['llista|', NOM_APP.llista + ' ›', ''], ['rec|', NOM_APP.rec, '']];
   const tria = await triaOpcio(items.length === 1 ? 'Mou a…' : `Mou ${items.length} coses a…`, opcions);
   if (!tria) return;
   const a = tria.slice(0, tria.indexOf('|'));
   let desti = tria.slice(tria.indexOf('|') + 1);
   if (a === 'docs') { desti = await triaOpcio(`A ${NOM_APP.docs}: a quina carpeta?`, destinsDe('docs')); if (!desti) return; }
+  if (a === 'llista') {
+    const ds = destinsDe('llista', {});
+    if (!ds.length) { toast("Encara no tens cap llista. Crea'n una a Llistes."); return; }
+    desti = await triaOpcio(`A ${NOM_APP.llista}: a quina llista?`, ds); if (!desti) return;
+  }
   const carpeta = desti === 'g' ? '' : desti, desfer = [];
   let fallen = 0;
   for (const o of items) {
@@ -4782,9 +4789,9 @@ async function mouSafata(claus) {
     catch (err) { fallen++; }
   }
   ui.safSel = null; save(); render();
-  const fets = items.length - fallen, nom = (destinsDe(a).find(([id]) => id === desti) || [, ''])[1];
+  const fets = items.length - fallen, nom = (destinsDe(a, {}).find(([id]) => id === desti) || [, ''])[1];
   if (!fets) { toast("No s'ha pogut moure. Torna-ho a provar."); return; }
-  toastDesfes(`${fets === 1 ? '1 cosa moguda' : fets + ' coses mogudes'} a ${NOM_APP[a]} › ${nom}${fallen ? ` (${fallen} no s'han pogut moure)` : ''}`,
+  toastDesfes(`${fets === 1 ? '1 cosa moguda' : fets + ' coses mogudes'} a ${NOM_APP[a]}${nom ? ' › ' + nom : ''}${fallen ? ` (${fallen} no s'han pogut moure)` : ''}`,
     () => { desfer.reverse().forEach((f) => f()); save(); render(); });
 }
 // Moure fitxes a una altra carpeta sense sortir de la carpeta on ets (per classificar de pressa)
