@@ -1235,7 +1235,11 @@ button.gx-pindola, .gx-pindola { color: color-mix(in srgb, var(--text) 82%, var(
 .cf-color.on { outline-color: var(--text); }
 .cf-menu .cf-perill { color: #E03131; }
 /* Triar botiga: llista llarga */
-.demana-caixa { max-height: 86vh; overflow-y: auto; }
+.demana-caixa { max-height: 86vh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* Que mai sigui més alta que la pantalla visible (a l'iPhone el final quedava amagat i no s'hi arribava) */
+.demana { padding-bottom: calc(16px + var(--safe-b)); }
+.demana-caixa { max-height: calc(100dvh - 86px - var(--safe-t) - var(--safe-b)); }
+@media (max-height: 700px) { .demana { padding-top: calc(16px + var(--safe-t)); } .demana-caixa { max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b)); } }
 /* Ordenar llistes amb el dit */
 .ll-index.ordenant > .cf-mur:not(.arrossega) { animation: none; opacity: .75; }
 .ll-index .cf-mur.arrossega { transform: scale(1.03); }
