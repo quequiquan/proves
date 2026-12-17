@@ -1816,6 +1816,20 @@ function destinsDe(a, o) {
   if (a === 'llista') return state.llistes.filter((l) => !(o.k === 'item' && l.id === o.lid)).slice().sort((x, y) => esAvuiLl(y) - esAvuiLl(x) || perOrdreLl(x, y)).map((l) => [l.id, l.nom, nomCarpeta('llista', carpetaItem('llista', l))]);
   return [];
 }
+// Triar la llista de destí. A sota, «Llista nova a…» per cada carpeta (p. ex. una carpeta Regals encara buida).
+// Torna l'id de la llista (creada si cal) o '' si es cancel·la.
+async function triaLlistaDesti(o, titol) {
+  const ll = destinsDe('llista', o);
+  const opcions = [...ll, ['§', 'O fes una llista nova a…'], ...carpetesDe('llista').map((k) => ['nova|' + k.id, '＋ ' + k.nom, '']), ['nova|', '＋ ' + nomGeneral('llista'), '']];
+  const tria = await triaOpcio(titol, opcions);
+  if (!tria || !tria.startsWith('nova|')) return tria || '';
+  const carpeta = tria.slice(5), nomCarp = carpeta ? carpetesDe('llista').find((k) => k.id === carpeta)?.nom || '' : '';
+  const nom = (await demanaText(`Nom de la llista nova${nomCarp ? ' (a ' + nomCarp + ')' : ''}`, nomCarp) || '').trim();
+  if (!nom) return '';
+  const l = { id: nouId('l'), nom: nom.slice(0, 60), creat: new Date().toISOString(), items: [], carpeta };
+  state.llistes.push(l);
+  return l.id;
+}
 const TIPUS_PER_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', webp: 'image/webp', gif: 'image/gif' };
 // Posa el contingut a la micro-app de destí. Torna la llista del que s'ha creat (per poder-ho desfer).
 async function posaA(a, desti, c, o) {
@@ -1951,8 +1965,9 @@ async function mouA(o) {
   let desti = tipus === 'bib' ? val : '';
   if (a !== 'rec' && tipus !== 'bib') {
     const ds = destinsDe(a, o);
-    if (!ds.length) { toast(a === 'llista' ? "Encara no tens cap llista. Crea'n una a Llistes." : 'No hi ha on posar-ho.'); return; }
-    desti = await triaOpcio(`A ${NOM_APP[a]}: ${a === 'llista' ? 'a quina llista?' : a === 'compres' ? 'a quina botiga?' : 'a quina carpeta?'}`, ds);
+    if (a === 'llista') desti = await triaLlistaDesti(o, `A ${NOM_APP.llista}: a quina llista?`);
+    else if (!ds.length) { toast('No hi ha on posar-ho.'); return; }
+    else desti = await triaOpcio(`A ${NOM_APP[a]}: ${a === 'llista' ? 'a quina llista?' : a === 'compres' ? 'a quina botiga?' : 'a quina carpeta?'}`, ds);
     if (!desti) return;
   }
   let creats;
@@ -4776,9 +4791,7 @@ async function mouSafata(claus) {
   let desti = tria.slice(tria.indexOf('|') + 1);
   if (a === 'docs') { desti = await triaOpcio(`A ${NOM_APP.docs}: a quina carpeta?`, destinsDe('docs')); if (!desti) return; }
   if (a === 'llista') {
-    const ds = destinsDe('llista', {});
-    if (!ds.length) { toast("Encara no tens cap llista. Crea'n una a Llistes."); return; }
-    desti = await triaOpcio(`A ${NOM_APP.llista}: a quina llista?`, ds); if (!desti) return;
+    desti = await triaLlistaDesti({}, `A ${NOM_APP.llista}: a quina llista?`); if (!desti) return;
   }
   const carpeta = desti === 'g' ? '' : desti, desfer = [];
   let fallen = 0;
