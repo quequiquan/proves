@@ -296,10 +296,19 @@ const Sync = (() => {
   }
   async function enviamentsRebuts() {
     if (!sb || !usuari) return [];
-    const { data, error } = await sb.from('enviaments').select('id,de_nom,de_email,tipus,titol,contingut,creat')
+    // Primer només quines hi ha; el contingut (pot portar moltes miniatures) es baixa un sol cop, quan n'arriba una de nova.
+    // Abans es baixava sencer cada 20 segons mentre no s'acceptava la còpia.
+    const { data, error } = await sb.from('enviaments').select('id')
       .eq('per_email', (usuari.email || '').toLowerCase()).eq('entorn', ENTORN).eq('estat', 'pendent').order('creat');
     if (error) throw error;
-    return data || [];
+    const tinc = new Map((ui.enviaments || []).map((x) => [x.id, x]));
+    const falten = (data || []).map((x) => x.id).filter((id) => !tinc.has(id));
+    if (falten.length) {
+      const { data: noves, error: e2 } = await sb.from('enviaments').select('id,de_nom,de_email,tipus,titol,contingut,creat').in('id', falten);
+      if (e2) throw e2;
+      (noves || []).forEach((x) => tinc.set(x.id, x));
+    }
+    return (data || []).map((x) => tinc.get(x.id)).filter(Boolean);
   }
   async function responEnviament(id, estat) {
     const { error } = await sb.from('enviaments').update({ estat }).eq('id', id);
