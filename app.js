@@ -305,7 +305,9 @@ const Fitxers = (() => {
   const llegeixLocal = async (cami) => { const b = await op('readonly', (st) => st.get(cami)); if (!b) throw new Error('No trobat'); return b; };
   // Fotos i àudios del núvol: es baixen una sola vegada i se'n guarda una còpia al mòbil (cada baixada gasta la quota del servidor)
   const esMedia = (c) => /[.](jpe?g|png|webp|gif|heic|heif|m4a|mp3|aac|ogg|oga|wav|webm|mp4|caf)$/i.test(String(c || ''));
-  const delCau = async (cami) => { try { return (await op('readonly', (st) => st.get('cau/' + cami))) || null; } catch (e) { return null; } };
+  const delCau = async (cami) => { try { return (await op('readonly', (st) => st.get('cau/' + cami))) || (await op('readonly', (st) => st.get(bessoLocal(cami)))) || null; } catch (e) { return null; } };
+  // Un arxiu que es va desar al mòbil i després ha pujat té el mateix nom als dos llocs: la còpia del mòbil es conserva (no cal baixar-lo)
+  const bessoLocal = (cami) => 'local/' + String(cami || '').split('/').pop();
   async function baixaNuvol(cami) {
     const guardat = await delCau(cami);
     if (guardat) return guardat;
@@ -339,7 +341,7 @@ const Fitxers = (() => {
     async esborra(cami) {
       if (!esLocal(cami)) {
         if (urls[cami]) { URL.revokeObjectURL(urls[cami]); delete urls[cami]; }
-        try { await op('readwrite', (st) => st.delete('cau/' + cami)); } catch (e) { /* res */ }
+        try { await op('readwrite', (st) => st.delete('cau/' + cami)); await op('readwrite', (st) => st.delete(bessoLocal(cami))); } catch (e) { /* res */ }
         return sync()?.esborraDoc(cami);
       }
       if (urls[cami]) { URL.revokeObjectURL(urls[cami]); delete urls[cami]; }
@@ -5648,7 +5650,39 @@ async function pujaArxiu(file, titol) {
 }
 // Si s'ha entrat amb el correu però el núvol no respon, l'arxiu només queda en aquest aparell: cal dir-ho
 const nomesAqui = (camins) => Fitxers.alNuvol() && camins.some((c) => Fitxers.esLocal(c));
-const AVIS_NOMES_AQUI = "Compte: ara el núvol no respon i l'arxiu només s'ha desat en aquest aparell. Als altres no es podrà obrir. Guarda'n l'original.";
+const AVIS_NOMES_AQUI = "Compte: ara el núvol no respon i l'arxiu només s'ha desat en aquest aparell. Pujarà sol quan el núvol torni, si obres Galàxia aquí. Guarda'n l'original.";
+/* ---------- Arxius que han quedat només en aquest aparell: pugen sols quan el núvol torna a funcionar ---------- */
+// Tot el que té un arxiu, de qualsevol micro-app
+const ambCami = () => [...state.documents, ...state.notesveu.map((n) => n.audio),
+  ...[...state.memoria, ...state.recordatoris, ...state.llistes.flatMap((l) => l.items || [])].flatMap((o) => [...(o.imatges || []), ...(o.adjunts || [])])].filter((x) => x && x.cami);
+const localsAbsents = new Set();   // arxius que són en un altre aparell: els ha de pujar aquell
+let pujantLocals = false, localsEspera = 0;
+// La crida sync.js després de cada sincronització que ha anat bé (si el núvol està aturat, no s'hi arriba)
+async function pujaLocals() {
+  const u = usuari()?.id;
+  if (!u || pujantLocals || Date.now() < localsEspera || document.querySelector('.toast-desfes')) return;
+  const camins = [...new Set(ambCami().map((x) => x.cami))].filter((c) => Fitxers.esLocal(c) && !localsAbsents.has(c));
+  if (!camins.length) return;
+  pujantLocals = true;
+  let fets = 0;
+  try {
+    for (const cami of camins) {
+      let blob;
+      try { blob = await Fitxers.blob(cami); } catch (e) { localsAbsents.add(cami); continue; }
+      const nom = cami.slice('local/'.length), punt = nom.lastIndexOf('.'), ext = nom.slice(punt + 1);
+      const tipus = blob.type || ambCami().find((x) => x.cami === cami)?.tipus || TIPUS_EXT[ext] || 'application/octet-stream';
+      const nou = await sync().pujaDoc(nom.slice(0, punt), blob, tipus, ext);
+      if (usuari()?.id !== u) return;   // ha canviat de compte mentrestant
+      // Només es canvia l'adreça quan l'arxiu ja és al núvol. Si mentrestant s'ha esborrat, es treu del núvol
+      const qui = ambCami().filter((x) => x.cami === cami);
+      if (!qui.length) { sync().esborraDoc(nou).catch(() => {}); continue; }
+      qui.forEach((x) => { x.cami = nou; });
+      save(); fets++;
+    }
+  } catch (e) { localsEspera = Date.now() + 10 * 60 * 1000; window.registraSessio?.('Arxiu pendent de pujar', e); }   // es torna a provar d'aquí a 10 minuts
+  finally { pujantLocals = false; }
+  if (fets) toast(fets === 1 ? "1 arxiu que només era en aquest aparell ja és al núvol" : `${fets} arxius que només eren en aquest aparell ja són al núvol`, 6000);
+}
 /* ---------- «Afegeix un arxiu»: de les carpetes de l'ordinador o dels Fitxers del mòbil, cap al menú que es vulgui ---------- */
 // lloc: '' = pregunta el menú i la carpeta; 'mem', 'docs' o 'llista' = pregunta la carpeta (o la llista); 'mem|id' = directament allà
 const botoArxiu = (lloc, classe = 'btn') => `<label class="${classe} afegeix-arxiu${ui.arxPujant ? ' ocupat' : ''}"><input type="file" data-arxiua="${esc(lloc)}" multiple hidden ${ui.arxPujant ? 'disabled' : ''}>${ui.arxPujant ? 'Desant…' : 'Afegeix un arxiu'}</label>`;

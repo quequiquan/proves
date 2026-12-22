@@ -202,7 +202,7 @@ const Sync = (() => {
     meta.vist ||= {};
     files.forEach((f) => { meta.vist[f.coleccio + ':' + f.id] = f.actualitzat; });
     const darrer = files.reduce((m, f) => (f.actualitzat > m ? f.actualitzat : m), meta.ultima || '');
-    const limit = new Date(new Date(darrer).getTime() - 60000).toISOString();
+    const limit = darrer ? new Date(new Date(darrer).getTime() - 60000).toISOString() : '';   // compte nou: al núvol encara no hi ha res
     for (const k in meta.vist) if (meta.vist[k] < limit) delete meta.vist[k];
     if (primer) fusionaPrimer(files);
     const ara = mapa();
@@ -335,6 +335,7 @@ const Sync = (() => {
         posaEstat('ok');
         if (canvi && !document.querySelector('#dlg[open]')) render();
         setTimeout(aplicaModeConvidat, 0);
+        if (typeof pujaLocals === 'function') setTimeout(pujaLocals, 0);
         if (typeof acceptaAutomatics === 'function') setTimeout(acceptaAutomatics, 0);
       } catch (e) {
         console.warn('Sincronització:', e);
