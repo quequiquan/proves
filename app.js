@@ -1396,6 +1396,7 @@ function vistaInici() {
             <span class="gx-bola"><span class="gx-ini" aria-hidden="true">${esc(lletraSatel(s, i))}</span>${comptes[s.id] ? `<i>${comptes[s.id]}</i>` : ''}</span><span class="gx-nom">${esc(s.nom)}</span>${s.aviat ? '<small>aviat</small>' : ''}</button>`).join('')}
       </div>
       ${modeAgenda() ? '' : (() => { const n = nSafata(); return `<button class="gx-safata${n ? '' : ' buida'}" data-safata aria-label="Safata d'entrada: ${n ? n + (n === 1 ? ' cosa per classificar' : ' coses per classificar') : 'buida'}"><span>Safata d'entrada</span>${n ? `<b>${n}</b>` : '<small>Buida ✓</small>'}</button>`; })()}
+      ${modeAgenda() ? '' : botoArxiu('', 'enllac gx-arxiu')}
       ${casellaAvui()}
       ${avisCopia()}
       ${typeof pindolaDelDia === 'function' ? `<button class="gx-pindola" data-pindoles>${esc(pindola())}</button>` : ''}
@@ -1544,7 +1545,7 @@ function vistaRecordatoris() {
   return capSatel('Recordatoris') + `<p class="help">Coses pendents que no vols oblidar. Toca un recordatori per afegir-hi notes, fotos, un enllaç o passos. Quan el facis, toca el cercle: passa a «Fets», on es guarda 30 dies.</p>
     <form id="formRec" class="rec-nou" autocomplete="off"><input id="recText" placeholder="Què has de recordar?" maxlength="300" enterkeyhint="done" value="${esc(ui.recNouText || '')}"><button class="btn primary">Afegeix</button></form>
     ${barraRecNou()}
-    <button class="enllac enganxa" data-enganxa="recordatoris">Enganxa el que has copiat</button>
+    <button class="enllac enganxa" data-enganxa="recordatoris">Enganxa el que has copiat</button>${botoArxiu('rec', 'enllac enganxa')}
     ${llista.length > 3 ? '<input id="cercaRec" type="search" class="doc-cerca" placeholder="Cerca un recordatori…" autocomplete="off">' : ''}
     ${llista.length ? `<ul class="rec-llista recs">${llista.map((r) => `<li class="mur-rec" data-rec="${esc(r.id)}" data-reccerca="${esc(normal([r.text, r.notes, r.lloc, ...(r.subtasques || []).map((x) => x.text)].filter(Boolean).join(' ')))}">
         <div class="mur-accions"><button type="button" class="acc-mou" data-recmou="${esc(r.id)}">Mou a…</button><button type="button" class="acc-esborra" data-rectreu="${esc(r.id)}">Esborra</button></div>
@@ -1623,6 +1624,7 @@ function vistaLlista() {
     const cid = carpetaOberta('llista');
     if (cid === null) {
       return capSatel('Llistes') + `<p class="help">Llistes per a un moment concret, ordenades en carpetes: el que t'has d'endur de viatge, els encàrrecs d'avui…</p>
+        <div class="arxiu-fila">${botoArxiu('llista')}</div>
         ${graellaCarpetes('llista', ['llista', 'llistes'])}`;
     }
     const llistes = state.llistes.filter((x) => carpetaItem('llista', x) === cid).sort(perOrdreLl);
@@ -1650,7 +1652,7 @@ function vistaLlista() {
   const tornaA = carpetaOberta('llista') === null ? 'Carpetes' : nomCarpeta('llista', carpetaOberta('llista'));
   return `<div class="sat-cap"><button class="sat-torna" data-llistes aria-label="Torna">‹ ${esc(tornaA)}</button><h1>${esc(l.nom)}</h1></div>
     ${formItem('llista', l.id, 'Afegeix a la llista')}
-    <button class="enllac enganxa" data-enganxa="llista|${esc(l.id)}">Enganxa el que has copiat</button>
+    <button class="enllac enganxa" data-enganxa="llista|${esc(l.id)}">Enganxa el que has copiat</button>${botoArxiu('llista|' + l.id, 'enllac enganxa')}
     ${pend.length ? filesItems(pend, 'llista', l.id) : `<p class="help buit">${fets ? 'Llista feta.' : 'La llista és buida.'}</p>`}
     <div class="ll-peu">
       ${fets ? `<button class="btn" data-omple="${esc(l.id)}">Torna-la a omplir (${fets})</button>` : ''}
@@ -1718,17 +1720,20 @@ function netejaFitxers(camins, encaraHiEs) {
 async function pujaAdjunts(files, on, oid) {
   const grans = files.filter((f) => f.size > MAX_DOC), bons = files.filter((f) => f.size <= MAX_DOC);
   if (grans.length) toast(grans.length === 1 ? `«${grans[0].name}» fa ${midaText(grans[0].size)} i el màxim són 50 MB.` : `${grans.length} fitxers passen de 50 MB i no es pujaran.`, 5000);
+  const camins = [];
   let errors = 0;
   for (const file of bons) {
     try {
       const ext = ((file.name.match(/\.([a-z0-9]{1,8})$/i) || [])[1] || 'bin').toLowerCase();
       const id = nouId('a'), tipus = file.type || TIPUS_EXT[ext] || 'application/octet-stream';
       const cami = await Fitxers.puja(id, file, tipus, ext);
+      camins.push(cami);
       const o = amoAdj(on, oid);
       if (o) { o.adjunts = [...(o.adjunts || []), { id, titol: nomPerDefecte(file).slice(0, 80), tipus, cami, nomFitxer: file.name.slice(0, 120), mida: file.size }]; o.modificat = new Date().toISOString(); save(); }
     } catch (err) { errors++; if (!navigator.onLine) break; }
   }
   if (errors) toast(navigator.onLine ? "Algun arxiu no s'ha pogut pujar." : 'Cal connexió a internet per pujar arxius.', 4500);
+  else if (nomesAqui(camins)) toast(AVIS_NOMES_AQUI, 12000);
 }
 $('#main').addEventListener('click', (e) => {
   const b = e.target.closest('[data-adj]');
@@ -1751,9 +1756,12 @@ $('#main').addEventListener('change', async (e) => {
   const files = [...(t.files || [])]; t.value = '';
   if (!files.length) return;
   if (t.id === 'memAdj') {
-    const f = state.memoria.find((x) => x.id === ui.memEdita);
+    const form = document.getElementById('formMem');
+    // Fitxa nova sense títol: agafa el nom de l'arxiu
+    if (form && !form.elements.titol.value.trim()) form.elements.titol.value = nomPerDefecte(files[0]);
+    const desada = desaFormMem(form), f = desada || state.memoria.find((x) => x.id === ui.memEdita);
     if (!f) return;
-    desaFormMem(document.getElementById('formMem'));
+    ui.memEdita = f.id;
     ui.memAdjPujant = true; render();
     await pujaAdjunts(files, 'mem', f.id);
     ui.memAdjPujant = false; render();
@@ -2409,7 +2417,7 @@ function vistaMemoria() {
           : true ? `<label class="btn rec-afoto${ui.memPujant ? ' ocupat' : ''}"><input type="file" id="memFoto" accept="image/*" multiple hidden ${ui.memPujant ? 'disabled' : ''}>${ui.memPujant ? 'Pujant…' : 'Afegeix fotos'}</label>`
           : '<p class="help">Per afegir fotos cal haver entrat amb el teu correu.</p>'}
       </div>
-      ${f ? `<div class="rec-bloc"><span>Arxius</span>${xipsAdj('mem', f.id, f.adjunts)}${botoAdj('memAdj', ui.memAdjPujant)}<p class="help">PDF, entrades, bitllets, invitacions… Toca'l per obrir-lo.</p></div>` : ''}
+      ${true ? `<div class="rec-bloc"><span>Arxius</span>${f ? xipsAdj('mem', f.id, f.adjunts) : ''}${botoAdj('memAdj', ui.memAdjPujant)}<p class="help">PDF, entrades, bitllets, invitacions… Toca'l per obrir-lo.</p></div>` : ''}
       <div class="grp"><button class="btn primary">Fet</button><span class="mem-desat help">Els canvis es desen sols</span>
         ${f ? `<button type="button" class="enllac perill" data-memesborra="${esc(f.id)}">Esborra</button>` : ''}</div>
     </form>`;
@@ -2423,6 +2431,7 @@ function vistaMemoria() {
     const compta = (c) => state.memoria.filter((x) => carpetaDe(x) === (c.id === 'g' ? '' : c.id)).length;
     return capSatel('Biblioteca') + `<p class="help">Les teves coses per consultar, ordenades en carpetes. Les contrasenyes, millor a l'app Contrasenyes de l'iPhone.</p>
       ${state.memoria.length ? '<input id="cercaMemG" type="search" class="doc-cerca" placeholder="Cerca a totes les carpetes…" autocomplete="off">' : ''}
+      <div class="arxiu-fila">${botoArxiu('mem')}</div>
       <div id="memCarpetes">${botoOrdre('mem')}<div class="mem-carpetes">${totes.map((c) => murCarpeta(c.id === 'g' || c.virtual ? '' : 'mem', c.id, `<button class="mem-carpeta${c.id === 'g' ? ' general' : ''}" data-memcarpeta="${esc(c.id)}" style="--c:${esc(c.color)}"><b>${esc(c.nom)}</b><small>${compta(c) === 1 ? '1 fitxa' : compta(c) + ' fitxes'}</small></button>`)).join('')}
         <button class="mem-carpeta nova" data-memnovacarpeta><b>+ Nova carpeta</b></button></div>${ajudaCarpetes('mem')}<div class="ll-peu"><label class="enllac">Afegeix una carpeta rebuda<input type="file" id="memImportaCarp" accept=".zip,application/zip" hidden></label></div></div>
       <div class="mem-llista" id="memResultats" hidden>${state.memoria.slice().sort(perOrdre).map((x) => filaFitxa(x, true)).join('')}</div>
@@ -2437,7 +2446,7 @@ function vistaMemoria() {
       <button class="btn primary mem-sel-mou" data-memsel="mou"${ui.memSel.length ? '' : ' disabled'}>Mou a…${ui.memSel.length ? ' (' + ui.memSel.length + ')' : ''}</button>
       <button class="btn mem-sel-esborra" data-memsel="esborra"${ui.memSel.length ? '' : ' disabled'}>Esborra${ui.memSel.length ? ' (' + ui.memSel.length + ')' : ''}</button><button class="enllac" data-memsel="surt">Fet</button></div>
       <p class="help">Toca les fitxes que vulguis moure a una altra carpeta o esborrar.</p>`
-    : `<div class="mem-barra">${fitxes.length > 3 ? '<input id="cercaMem" type="search" placeholder="Cerca…" autocomplete="off">' : ''}<button class="btn" data-memcopiat title="Fa una fitxa amb el text que has copiat">Enganxa</button><button class="btn primary" data-memnova>Nova fitxa</button></div><div class="mem-sota-barra"><button class="enllac enganxa" data-enganxa="memoria">Enganxa notes d'una altra app</button>${fitxes.length > 1 ? '<button class="enllac" data-memsel="entra">Selecciona per moure o esborrar</button>' : ''}</div>`}
+    : `<div class="mem-barra">${fitxes.length > 3 ? '<input id="cercaMem" type="search" placeholder="Cerca…" autocomplete="off">' : ''}<button class="btn" data-memcopiat title="Fa una fitxa amb el text que has copiat">Enganxa</button><button class="btn primary" data-memnova>Nova fitxa</button></div><div class="arxiu-fila">${botoArxiu('mem|' + (cid || 'g'))}</div><div class="mem-sota-barra"><button class="enllac enganxa" data-enganxa="memoria">Enganxa notes d'una altra app</button>${fitxes.length > 1 ? '<button class="enllac" data-memsel="entra">Selecciona per moure o esborrar</button>' : ''}</div>`}
     ${fitxes.length ? `<div class="mem-llista">${fitxes.map((x) => filaFitxa(x, false)).join('')}</div><p class="help buit" id="memRes" hidden>No hi ha cap fitxa que hi coincideixi.</p>
       ${fitxes.length > 1 ? '<div class="grp centre"><button class="btn" data-memimprimeix="totes">Imprimeix totes les fitxes</button></div>' : ''}`
       : '<p class="help buit">Aquesta carpeta encara és buida.</p>'}
@@ -2537,6 +2546,7 @@ function vistaDocuments() {
     return capSatel('Documents') + `<p class="help">Guarda qualsevol document en carpetes: fotos, PDF, contractes, pressupostos, enllaços a pàgines web… Es guarden ${Fitxers.alNuvol() ? 'al teu núvol privat: només tu els pots veure' : "a la memòria d'aquest mòbil: només tu els pots veure. Fes còpies completes de tant en tant (Ajustos)"}.</p>
       ${!entrat ? '<p class="help avis-doc">Per guardar documents cal haver entrat amb el teu correu (toca el logo de Galàxia, a dalt).</p>' : ''}
       ${tots.length > 1 ? `<input id="cercaDoc" type="search" class="doc-cerca" placeholder="Cerca a totes les carpetes…" autocomplete="off" value="${esc(ui.docCerca || '')}">` : ''}
+      <div class="arxiu-fila">${botoArxiu('docs')}</div>
       <div id="docInici"${q ? ' hidden' : ''}>${graellaCarpetes('docs', ['document', 'documents'])}</div>
       <div id="docTots"${q ? '' : ' hidden'}>${graellaDocs(tots, q)}</div><p class="help buit" id="docRes" hidden>No hi ha cap document que hi coincideixi.</p>`;
   }
@@ -5616,10 +5626,15 @@ function redueix(im, max) {
 const MAX_DOC = 50 * 1024 * 1024;
 // Puja un fitxer al núvol i el desa a Documents (les fotos es redueixen perquè no ocupin tant)
 async function pujaUnDocument(file, titol) {
+  state.documents.push({ ...(await pujaArxiu(file, titol)), carpeta: carpetaOberta('docs') || '', creat: new Date().toISOString() });
+  save();
+}
+// Puja l'arxiu i en torna les dades, sense posar-lo encara enlloc
+async function pujaArxiu(file, titol) {
   const ext = ((file.name.match(/\.([a-z0-9]{1,8})$/i) || [])[1] || '').toLowerCase();
   const esFoto = /^image\/(jpeg|png|webp|heic|heif|gif)$/.test(file.type) || /^(jpe?g|png|webp|heic|heif)$/.test(ext);
   const id = nouId('d');
-  let blob = file, tipus = file.type || 'application/octet-stream', mini = '', extFinal = ext || 'bin';
+  let blob = file, tipus = file.type || TIPUS_EXT[ext] || 'application/octet-stream', mini = '', extFinal = ext || 'bin';
   if (esFoto) {
     try {
       const im = await carregaImg(file);
@@ -5629,9 +5644,72 @@ async function pujaUnDocument(file, titol) {
     } catch (x) { blob = file; }
   }
   const cami = await Fitxers.puja(id, blob, tipus, extFinal);
-  state.documents.push({ id, titol: titol.slice(0, 80), tipus, cami, nomFitxer: file.name.slice(0, 120), mida: blob.size, mini, carpeta: carpetaOberta('docs') || '', creat: new Date().toISOString() });
-  save();
+  return { id, titol: titol.slice(0, 80), tipus, cami, nomFitxer: file.name.slice(0, 120), mida: blob.size, mini };
 }
+// Si s'ha entrat amb el correu però el núvol no respon, l'arxiu només queda en aquest aparell: cal dir-ho
+const nomesAqui = (camins) => Fitxers.alNuvol() && camins.some((c) => Fitxers.esLocal(c));
+const AVIS_NOMES_AQUI = "Compte: ara el núvol no respon i l'arxiu només s'ha desat en aquest aparell. Als altres no es podrà obrir. Guarda'n l'original.";
+/* ---------- «Afegeix un arxiu»: de les carpetes de l'ordinador o dels Fitxers del mòbil, cap al menú que es vulgui ---------- */
+// lloc: '' = pregunta el menú i la carpeta; 'mem', 'docs' o 'llista' = pregunta la carpeta (o la llista); 'mem|id' = directament allà
+const botoArxiu = (lloc, classe = 'btn') => `<label class="${classe} afegeix-arxiu${ui.arxPujant ? ' ocupat' : ''}"><input type="file" data-arxiua="${esc(lloc)}" multiple hidden ${ui.arxPujant ? 'disabled' : ''}>${ui.arxPujant ? 'Desant…' : 'Afegeix un arxiu'}</label>`;
+async function triaLlocArxiu(lloc, titol) {
+  let [a, desti] = lloc.split('|');
+  if (!a) a = await triaOpcio(titol, [['mem', NOM_APP.mem + ' ›', ''], ['docs', NOM_APP.docs + ' ›', ''], ['llista', NOM_APP.llista + ' ›', ''], ['rec', NOM_APP.rec, '']]);
+  if (!a) return null;
+  if (a === 'rec' || desti !== undefined) return { a, desti: desti || 'g' };
+  desti = a === 'llista' ? await triaLlistaDesti({ k: 'docs' }, `A ${NOM_APP.llista}: a quina llista?`) : await triaOpcio(`A ${NOM_APP[a]}: a quina carpeta?`, destinsDe(a, { k: 'docs' }));
+  return desti ? { a, desti } : null;
+}
+$('#main').addEventListener('change', async (e) => {
+  if (e.target.dataset.arxiua === undefined) return;
+  const lloc = e.target.dataset.arxiua, tots = [...(e.target.files || [])];
+  e.target.value = '';
+  const files = tots.filter((f) => f.size <= MAX_DOC), grans = tots.length - files.length;
+  if (grans) toast(grans === 1 ? 'Un arxiu passa de 50 MB, que és el màxim, i no es desarà.' : `${grans} arxius passen de 50 MB, que és el màxim, i no es desaran.`, 5000);
+  if (!files.length || ui.arxPujant) return;
+  const on = await triaLlocArxiu(lloc, files.length === 1 ? `On vols desar «${curtM(files[0].name)}»?` : `On vols desar els ${files.length} arxius?`);
+  if (!on) { render(); return; }
+  let nom = '';
+  if (files.length === 1) {
+    nom = await demanaText("Nom de l'arxiu", nomPerDefecte(files[0]), { max: 80 });
+    if (nom === null) { render(); return; }
+    nom = nom.trim();
+  }
+  if (on.a === 'docs') {
+    for (const f of files.slice()) {
+      const rep = docRepetit({ titol: files.length === 1 ? nom || nomPerDefecte(f) : '', nomFitxer: f.name.slice(0, 120), mida: f.size });
+      if (rep && !(await confirmaDocRepetit(rep))) files.splice(files.indexOf(f), 1);
+    }
+    if (!files.length) { render(); return; }
+  }
+  ui.arxPujant = true; render();
+  const creats = [], camins = [];
+  let errors = 0, desfet = false;
+  for (const f of files) {
+    try {
+      const x = await pujaArxiu(f, (files.length === 1 && nom) || nomPerDefecte(f));
+      if (on.a === 'docs') {
+        state.documents.push({ ...x, carpeta: on.desti === 'g' ? '' : on.desti, creat: new Date().toISOString() }); creats.push(['documents', x.id]);
+      } else {
+        // Una foto que l'aparell no sap obrir (sense miniatura) es desa com a arxiu
+        const c = x.mini ? contingutDe({ k: 'docs', x }) : { titol: x.titol, text: '', url: '', imatges: [], items: null, docs: [x] };
+        creats.push(...await posaA(on.a, on.desti, c, { k: 'docs', x }));
+      }
+      camins.push(x.cami); save();
+    } catch (err) { errors++; }
+  }
+  ui.arxPujant = false; render();
+  if (camins.length) {
+    const nomLloc = on.a === 'rec' ? '' : (destinsDe(on.a, { k: 'docs' }).find(([id]) => id === on.desti) || [, ''])[1];
+    toastDesfes(`${camins.length === 1 ? 'Arxiu desat' : camins.length + ' arxius desats'} a ${NOM_APP[on.a]}${nomLloc ? ' › ' + nomLloc : ''}`, () => {
+      desfet = true; desfesCreats(creats); save(); render();
+      camins.forEach((c) => Fitxers.esborra(c).catch(() => {}));
+    });
+  }
+  if (errors) toast(errors === 1 ? "Un arxiu no s'ha pogut desar." : `${errors} arxius no s'han pogut desar.`, 5000);
+  // Quan ja no hi ha el «Desfés», que ocupa el mateix lloc
+  else if (nomesAqui(camins)) setTimeout(() => { if (!desfet) toast(AVIS_NOMES_AQUI, 12000); }, 5100);
+});
 const nomPerDefecte = (file) => {
   const nomNet = file.name.replace(/\.[a-z0-9]{1,8}$/i, '');
   return /^(image|img|photo|foto|dsc|pxl)[\s_-]?\d*/i.test(nomNet) ? 'Document ' + new Date().toLocaleDateString('ca-ES') : nomNet || 'Document';
@@ -5660,14 +5738,15 @@ $('#main').addEventListener('change', async (e) => {
     }
   }
   ui.docPujant = true; render();
+  const camins = [];
   let fets = 0, errors = 0;
   for (const f of files) {
     if (files.length > 1) { const b = document.querySelector('.doc-afegeix'); if (b) b.lastChild.textContent = `Pujant ${fets + errors + 1} de ${files.length}…`; }
-    try { await pujaUnDocument(f, (files.length === 1 ? titolUn.trim() : '') || nomPerDefecte(f)); fets++; }
+    try { await pujaUnDocument(f, (files.length === 1 ? titolUn.trim() : '') || nomPerDefecte(f)); fets++; camins.push(state.documents[state.documents.length - 1].cami); }
     catch (err) { errors++; if (!navigator.onLine) break; }
   }
   ui.docPujant = false; render();
-  if (!errors) toast(fets === 1 ? 'Document desat' : `${fets} documents desats`);
+  if (!errors) { if (nomesAqui(camins)) toast(AVIS_NOMES_AQUI, 12000); else toast(fets === 1 ? 'Document desat' : `${fets} documents desats`); }
   else toast(!navigator.onLine ? 'Cal connexió a internet per pujar documents.' : `${fets} desats, ${errors} no s'han pogut pujar.`, 4500);
 });
 // Documents repetits: el mateix enllaç, el mateix fitxer (nom i mida) o el mateix nom (sense la data del final)

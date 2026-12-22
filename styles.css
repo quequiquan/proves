@@ -1493,3 +1493,10 @@ button.gx-pindola, .gx-pindola { color: color-mix(in srgb, var(--text) 82%, var(
 .it-url { display: inline-block; font-size: 14px; font-weight: 700; color: var(--accent, #0B7285); text-decoration: none; padding: 2px 0; overflow-wrap: anywhere; }
 .it-extres .mem-imgs { margin-top: 6px; }
 .it-extres .adj-llista { margin-top: 6px; }
+/* «Afegeix un arxiu» */
+.afegeix-arxiu { cursor: pointer; }
+.afegeix-arxiu.ocupat { opacity: .6; pointer-events: none; }
+.arxiu-fila { display: flex; margin: 10px 0 12px; }
+.gx-arxiu { display: block; width: fit-content; margin: 8px auto 0; }
+/* Els avisos llargs han de cabre sencers a la pantalla del mòbil */
+#toast { box-sizing: border-box; width: max-content; max-width: min(92vw, 520px); border-radius: 22px; }
